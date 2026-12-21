@@ -1,0 +1,29 @@
+[Unit]
+Description=KILORAY paired HTTPS relay
+Wants=network-online.target kiloray-public.service
+After=network-online.target kiloray-public.service
+ConditionPathExists=/etc/kiloray/relay.json
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=frpc.toml:/etc/kiloray/frpc.toml
+LoadCredential=ca.pem:/etc/kiloray/relay-ca.pem
+ExecStart=/opt/kiloray/relay/frpc -c %d/frpc.toml
+Restart=always
+RestartSec=8
+TimeoutStopSec=5
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateDevices=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,128 @@
+{
+  "16.0.0_64only-latest": {
+    "amd64": "sha256:18eaf7058f1fbe17378106daa9c02936a7d293e71325db432462086854d9e9f0",
+    "arm64": "sha256:e194edc99aa364358d1f8c214acb18b6d006c74fa0561f39259a20173ec30b66",
+    "index": "sha256:7b1e389bd15f37af3bcd06138f5b2ffa7cfba4332bd5ef54c53e99c2f160a15b",
+    "compressed_bytes": {
+      "amd64": 775654674,
+      "arm64": 733630886
+    }
+  },
+  "16.0.0-latest": {
+    "amd64": "sha256:bb97565901da3ed8c10beb949c1b49b2ecae4f2f0e7df203adcb42f4d0926d08",
+    "arm64": "sha256:0d774872e66ba99306c3e21172b251485bbb794cfb8f8e754add99d3e75f050e",
+    "index": "sha256:d89f520484bd16aac244e9832a150f72a8b9296f0b4439f3667c8181d1f3b77f",
+    "compressed_bytes": {
+      "amd64": 954537078,
+      "arm64": 879978368
+    }
+  },
+  "15.0.0_64only-latest": {
+    "amd64": "sha256:58e548d78c4854f032912757dc0782d7a86b9d602ffc10b2f09fb9e86731adf3",
+    "arm64": "sha256:dc2024a999dd0acb1112a23cddc9537ec8cb60a0dbe5a87ce9fbd75a2f5e94d2",
+    "index": "sha256:b51bde9cef80f7bd7581148192f2b2f4d41f23c6344cfe88eceeb8ddd67490ee",
+    "compressed_bytes": {
+      "amd64": 729788703,
+      "arm64": 693612895
+    }
+  },
+  "15.0.0-latest": {
+    "amd64": "sha256:25879821f13ffd38d5d6047d832379b96cf72ec520508b45036dca25cdc3737f",
+    "arm64": "sha256:b21c57533662275928832602f7c09b83cb198aa9b271135ae49d978857d6795f",
+    "index": "sha256:81889852444606824d33eb0232fa5813bce3f0993afe871785120af0d7c991ad",
+    "compressed_bytes": {
+      "amd64": 883179472,
+      "arm64": 821484085
+    }
+  },
+  "14.0.0_64only-latest": {
+    "amd64": "sha256:68ae34dfbdb1000687d89691f12b9e17daa1b5c3ce528ada7e9d007090daab86",
+    "arm64": "sha256:46478a567194aed24cd0877d4434a9e58b534d4aad30931eb21999a52f2ce131",
+    "index": "sha256:0a611199ba2e0b5d60af39b3327a517f6407231f4352114ed3bd3cbfe2be69aa",
+    "compressed_bytes": {
+      "amd64": 709080321,
+      "arm64": 674552468
+    }
+  },
+  "14.0.0-latest": {
+    "amd64": "sha256:11d58a64bfbde2253d1cce81bff409ff58174980222d1bada232d9ef59181191",
+    "arm64": "sha256:d9ef29d08c5e7ff6d4771a9894d4df47725d9a733dc251c47bc40782cc86359a",
+    "index": "sha256:a3e654caad74faed03cd5ead057a989e06f507778cda678e5d3b9772e0092f1c",
+    "compressed_bytes": {
+      "amd64": 873334931,
+      "arm64": 800423996
+    }
+  },
+  "13.0.0_64only-latest": {
+    "amd64": "sha256:36d6d21bcf7e92d78eabaa6f1748e5cf0e9fb15176c0091794168be012c5c22e",
+    "arm64": "sha256:c815ac1b1d5bd0a099b74c3e3e0eeea3b32bed8d7ab1f788c20fb74e35891716",
+    "index": "sha256:5a42a569ee1d7c71796c0385e906cbaa4c3e0a162a56d9f26b29bdb1befac13b",
+    "compressed_bytes": {
+      "amd64": 682925585,
+      "arm64": 640472802
+    }
+  },
+  "13.0.0-latest": {
+    "amd64": "sha256:524987f1fc489f6018e2c9d0dd622e5eccea13eb896417cb4bfb26bc3fea9afd",
+    "arm64": "sha256:2b9921f302a2bf37c2b379e84f36ce8a200e0ccda8045c75d7e6e9bf5d282906",
+    "index": "sha256:41e5f0c1ff27a4a474c474e5595168cedf6c40fc5dd102c5617f48c80f511e9e",
+    "compressed_bytes": {
+      "amd64": 838421541,
+      "arm64": 759200830
+    }
+  },
+  "12.0.0_64only-latest": {
+    "amd64": "sha256:e6f799d56b9a9a2bbc6224b5b7a6dc744c9b4d878ac856f27f0c4ec793ef55d3",
+    "arm64": "sha256:3c7f9450188226bf8042c0159b9b38abe2106f1ceb0dfa45fae1cbc6409cd9bb",
+    "index": "sha256:a6c464bbedcf1dcb67dbf91f329fbb19bee5b50631f0ca6bda6ed7c41b0e64e2",
+    "compressed_bytes": {
+      "amd64": 646059401,
+      "arm64": 605791428
+    }
+  },
+  "12.0.0-latest": {
+    "amd64": "sha256:d176f5e7bf333e089738f57d189a6e15a9fbeae5829f7d021320a6cde45832cf",
+    "arm64": "sha256:d3fb6daeaed9a7c98b05d649ed925ad9c6f45f578d1fd8c386951595d53778b2",
+    "index": "sha256:52332b2d74f337982d5ac281a8020ec297fb1ea05cbdcdaaa9c19a2065ae1adc",
+    "compressed_bytes": {
+      "amd64": 806862064,
+      "arm64": 729131906
+    }
+  },
+  "11.0.0-latest": {
+    "amd64": "sha256:d1ca0815eb68139a43d25a835e374559e9d18f5d5cea1a4288d4657c0074fb8d",
+    "arm64": "sha256:f070231146ba5043bdb225a1f51c77ef0765c1157131b26cb827078bf536c922",
+    "index": "sha256:60b0810684be4578733a847be3314c50b70f73bc92405b5a627ebe9b633ebb5e",
+    "compressed_bytes": {
+      "amd64": 853703294,
+      "arm64": 749910160
+    }
+  },
+  "10.0.0-latest": {
+    "amd64": "sha256:e03a15291e765f8381c05438001297a1f673024d87bff210245501afd65e4776",
+    "arm64": "sha256:f41e76f39b5e6343a1608a1c76b117e2f3469f60db068bf8db9b5b6c808724cc",
+    "index": "sha256:e8961d954d38eb05485077f91118f893b6ca6800b48a1005c4763d06e3b14fc9",
+    "compressed_bytes": {
+      "amd64": 804106798,
+      "arm64": 701673445
+    }
+  },
+  "9.0.0-latest": {
+    "amd64": "sha256:c7a889cdc621cf6a10e386bcf8185410dad0276972fdab92ac81afa6c4707a1d",
+    "arm64": "sha256:ea740d3e3dbbdde88bf1229094a204eaf0eff83cb2bf10aab062278f29ac4c6b",
+    "index": "sha256:abb10857bb832ee96dbfc754a2cc1599b4913bebd3a9875a7d19f8ec3610c2c2",
+    "compressed_bytes": {
+      "amd64": 736737098,
+      "arm64": 664486463
+    }
+  },
+  "8.1.0-latest": {
+    "amd64": "sha256:3233808b5df1c7ab0a914d702d7723ab14a96add417698bb7f72fd01e9649d5d",
+    "arm64": "sha256:8b95febfd6ef411bb73cad0b6f30ae3ec10f2216c8f8a58052417ef6792fc8b5",
+    "index": "sha256:ad6fd8ec7d9cdbc6856e0f3bd51ed06ebdde3d76ecbc71e886ed4314c3e9bfda",
+    "compressed_bytes": {
+      "amd64": 784489553,
+      "arm64": 702843959
+    }
+  }
+}

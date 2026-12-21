@@ -1,0 +1,253 @@
+diff -ru a/ashmem/compat.h b/ashmem/compat.h
+--- a/ashmem/compat.h	2026-04-20 17:30:41
++++ b/ashmem/compat.h	2026-12-17 16:22:45
+@@ -34,13 +34,7 @@
+ static inline int compat_register_shrinker_impl(struct shrinker *shrinker,
+                                                 const char *name)
+ {
+-    typedef int (*register_shrinker_one_t)(struct shrinker *);
+-    typedef int (*register_shrinker_two_t)(struct shrinker *, const char *, ...);
+-
+-    if (__builtin_types_compatible_p(typeof(&register_shrinker), register_shrinker_two_t))
+-        return ((register_shrinker_two_t)register_shrinker)(shrinker, name);
+-
+-    return ((register_shrinker_one_t)register_shrinker)(shrinker);
++    return register_shrinker(shrinker, "%s", name);
+ }
+ 
+ #define compat_register_shrinker(shrinker, name) \
+@@ -62,14 +56,8 @@
+ /* ------------------------------------------------------------------ */
+ /* VM flags: vm_flags_set/vm_flags_clear added in 6.3                 */
+ /* ------------------------------------------------------------------ */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+ #define compat_vm_flags_clear(vma, flags) vm_flags_clear(vma, flags)
+-#else
+-#define compat_vm_flags_clear(vma, flags) \
+-    do                                    \
+-    {                                     \
+-    } while (0)
+-#endif
++
+ 
+ /* ------------------------------------------------------------------ */
+ /* DEFINE_SHOW_ATTRIBUTE backfill (available since 4.16)              */
+diff -ru a/binder/binder_alloc.c b/binder/binder_alloc.c
+--- a/binder/binder_alloc.c	2026-04-20 17:30:41
++++ b/binder/binder_alloc.c	2026-12-17 16:22:45
+@@ -273,7 +273,11 @@
+ 		INIT_LIST_HEAD(&page->lru);
+ 
+ 		user_page_addr = (uintptr_t)page_addr;
+-		ret = vm_insert_page(vma, user_page_addr, page[0].page_ptr);
++		if (unlikely(!(vma->vm_flags & VM_MIXEDMAP) || (vma->vm_flags & (VM_MAYWRITE | VM_PFNMAP)))) {
++            ret = -EINVAL;
++            goto err_vm_insert_page_failed;
++        }
++        ret = vm_insert_page(vma, user_page_addr, page[0].page_ptr);
+ 		if (ret)
+ 		{
+ 			pr_err("%d: binder_alloc_buf failed to map page at %lx in userspace\n",
+diff -ru a/binder/compat.h b/binder/compat.h
+--- a/binder/compat.h	2026-04-20 17:30:41
++++ b/binder/compat.h	2026-12-17 16:22:45
+@@ -12,6 +12,7 @@
+ 
+ #include <linux/version.h>
+ #include <linux/fs.h>
++#include <linux/security.h>
+ #include <linux/namei.h>
+ 
+ /* ------------------------------------------------------------------ */
+@@ -151,13 +152,7 @@
+ static inline int compat_register_shrinker_impl(struct shrinker *shrinker,
+                                                 const char *name)
+ {
+-    typedef int (*register_shrinker_one_t)(struct shrinker *);
+-    typedef int (*register_shrinker_two_t)(struct shrinker *, const char *, ...);
+-
+-    if (__builtin_types_compatible_p(typeof(&register_shrinker), register_shrinker_two_t))
+-        return ((register_shrinker_two_t)register_shrinker)(shrinker, name);
+-
+-    return ((register_shrinker_one_t)register_shrinker)(shrinker);
++    return register_shrinker(shrinker, "%s", name);
+ }
+ 
+ #define compat_register_shrinker(shrinker, name) \
+@@ -181,10 +176,7 @@
+ 
+ static inline int compat_secid_to_secctx(u32 secid, compat_lsm_ctx_t *ctx)
+ {
+-    (void)secid;
+-    ctx->context = NULL;
+-    ctx->len = 0;
+-    return 0;
++    return security_secid_to_secctx(secid, &ctx->context, &ctx->len);
+ }
+ 
+ static inline char *compat_secctx_data(compat_lsm_ctx_t *ctx)
+@@ -199,13 +191,12 @@
+ 
+ static inline void compat_release_secctx(compat_lsm_ctx_t *ctx)
+ {
+-    (void)ctx;
++    security_release_secctx(ctx->context, ctx->len);
+ }
+ 
+ static inline void compat_task_getsecid(struct task_struct *task, u32 *secid)
+ {
+-    (void)task;
+-    *secid = 0;
++    security_task_getsecid_obj(task, secid);
+ }
+ 
+ #define COMPAT_LSM_HAS_CTX 0
+@@ -215,65 +206,10 @@
+ /* ------------------------------------------------------------------ */
+ #define COMPAT_HAS_BINDER_CRED 1
+ 
+-typedef int (*compat_security_binder_set_context_mgr_task_t)(struct task_struct *);
+-typedef int (*compat_security_binder_set_context_mgr_cred_t)(const struct cred *);
+-typedef int (*compat_security_binder_two_task_t)(struct task_struct *, struct task_struct *);
+-typedef int (*compat_security_binder_two_cred_t)(const struct cred *, const struct cred *);
+-typedef int (*compat_security_binder_file_task_t)(struct task_struct *, struct task_struct *, struct file *);
+-typedef int (*compat_security_binder_file_cred_t)(const struct cred *, const struct cred *, struct file *);
+-
+-#define compat_security_binder_set_context_mgr(proc)                                     \
+-    ({                                                                                   \
+-        int __ret;                                                                       \
+-        if (__builtin_types_compatible_p(typeof(&security_binder_set_context_mgr),       \
+-                                         compat_security_binder_set_context_mgr_cred_t)) \
+-            __ret = ((compat_security_binder_set_context_mgr_cred_t)                     \
+-                         security_binder_set_context_mgr)((proc)->cred);                 \
+-        else                                                                             \
+-            __ret = ((compat_security_binder_set_context_mgr_task_t)                     \
+-                         security_binder_set_context_mgr)((proc)->tsk);                  \
+-        __ret;                                                                           \
+-    })
+-
+-#define compat_security_binder_transaction(from_proc, to_proc)                        \
+-    ({                                                                                \
+-        int __ret;                                                                    \
+-        if (__builtin_types_compatible_p(typeof(&security_binder_transaction),        \
+-                                         compat_security_binder_two_cred_t))          \
+-            __ret = ((compat_security_binder_two_cred_t)security_binder_transaction)( \
+-                (from_proc)->cred, (to_proc)->cred);                                  \
+-        else                                                                          \
+-            __ret = ((compat_security_binder_two_task_t)security_binder_transaction)( \
+-                (from_proc)->tsk, (to_proc)->tsk);                                    \
+-        __ret;                                                                        \
+-    })
+-
+-#define compat_security_binder_transfer_binder(from_proc, to_proc)                        \
+-    ({                                                                                    \
+-        int __ret;                                                                        \
+-        if (__builtin_types_compatible_p(typeof(&security_binder_transfer_binder),        \
+-                                         compat_security_binder_two_cred_t))              \
+-            __ret = ((compat_security_binder_two_cred_t)security_binder_transfer_binder)( \
+-                (from_proc)->cred, (to_proc)->cred);                                      \
+-        else                                                                              \
+-            __ret = ((compat_security_binder_two_task_t)security_binder_transfer_binder)( \
+-                (from_proc)->tsk, (to_proc)->tsk);                                        \
+-        __ret;                                                                            \
+-    })
+-
+-#define compat_security_binder_transfer_file(from_proc, to_proc, file)                   \
+-    ({                                                                                   \
+-        int __ret;                                                                       \
+-        if (__builtin_types_compatible_p(typeof(&security_binder_transfer_file),         \
+-                                         compat_security_binder_file_cred_t))            \
+-            __ret = ((compat_security_binder_file_cred_t)security_binder_transfer_file)( \
+-                (from_proc)->cred, (to_proc)->cred, (file));                             \
+-        else                                                                             \
+-            __ret = ((compat_security_binder_file_task_t)security_binder_transfer_file)( \
+-                (from_proc)->tsk, (to_proc)->tsk, (file));                               \
+-        __ret;                                                                           \
+-    })
+-
++#define compat_security_binder_set_context_mgr(p) security_binder_set_context_mgr((p)->cred)
++#define compat_security_binder_transaction(p,q) security_binder_transaction((p)->cred, (q)->cred)
++#define compat_security_binder_transfer_binder(p,q) security_binder_transfer_binder((p)->cred, (q)->cred)
++#define compat_security_binder_transfer_file(p,q,f) security_binder_transfer_file((p)->cred, (q)->cred, (f))
+ /* ------------------------------------------------------------------ */
+ /* task_work_add: TWA_RESUME appeared in 5.11                         */
+ /* ------------------------------------------------------------------ */
+@@ -301,19 +237,9 @@
+ /* ------------------------------------------------------------------ */
+ /* VM flags: vm_flags_set/vm_flags_clear added in 6.3                 */
+ /* ------------------------------------------------------------------ */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+ #define compat_vm_flags_set(vma, flags) vm_flags_set(vma, flags)
+ #define compat_vm_flags_clear(vma, flags) vm_flags_clear(vma, flags)
+-#else
+-#define compat_vm_flags_set(vma, flags) \
+-    do                                  \
+-    {                                   \
+-    } while (0)
+-#define compat_vm_flags_clear(vma, flags) \
+-    do                                    \
+-    {                                     \
+-    } while (0)
+-#endif
++
+ 
+ /* ------------------------------------------------------------------ */
+ /* DEFINE_SHOW_ATTRIBUTE backfill (available since 4.16)              */
+diff -ru a/binder/deps.c b/binder/deps.c
+--- a/binder/deps.c	2026-04-20 17:30:41
++++ b/binder/deps.c	2026-12-17 16:22:45
+@@ -67,15 +67,15 @@
+ #endif
+ }
+ 
+-typedef void (*zap_page_range_ptr_t)(struct vm_area_struct *, unsigned long, unsigned long);
++typedef void (*zap_page_range_ptr_t)(struct vm_area_struct *, unsigned long, unsigned long, struct zap_details *);
+ static zap_page_range_ptr_t zap_page_range_ptr = NULL;
+ void zap_page_range(struct vm_area_struct *vma, unsigned long address, unsigned long size)
+ {
+ 	if (!zap_page_range_ptr)
+-		zap_page_range_ptr = (zap_page_range_ptr_t)kallsyms_lookup_name_wrapper("zap_page_range");
++		zap_page_range_ptr = (zap_page_range_ptr_t)kallsyms_lookup_name_wrapper("zap_page_range_single");
+ 	if (WARN_ON_ONCE(!zap_page_range_ptr))
+ 		return;
+-	zap_page_range_ptr(vma, address, size);
++	zap_page_range_ptr(vma, address, size, NULL);
+ }
+ 
+ typedef int (*can_nice_ptr_t)(const struct task_struct *, const int);
+@@ -89,7 +89,7 @@
+ 	return can_nice_ptr(p, nice);
+ }
+ 
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 2))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 14, 0))
+ typedef int (*security_binder_set_context_mgr_ptr_t)(const struct cred *mgr);
+ static security_binder_set_context_mgr_ptr_t security_binder_set_context_mgr_ptr = NULL;
+ int security_binder_set_context_mgr(const struct cred *mgr)
+@@ -106,7 +106,7 @@
+ 	return security_binder_set_context_mgr_ptr(mgr);
+ }
+ 
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 2))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 14, 0))
+ typedef int (*security_binder_transaction_ptr_t)(const struct cred *from, const struct cred *to);
+ static security_binder_transaction_ptr_t security_binder_transaction_ptr = NULL;
+ int security_binder_transaction(const struct cred *from, const struct cred *to)
+@@ -123,7 +123,7 @@
+ 	return security_binder_transaction_ptr(from, to);
+ }
+ 
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 2))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 14, 0))
+ typedef int (*security_binder_transfer_binder_ptr_t)(const struct cred *from, const struct cred *to);
+ static security_binder_transfer_binder_ptr_t security_binder_transfer_binder_ptr = NULL;
+ int security_binder_transfer_binder(const struct cred *from, const struct cred *to)
+@@ -140,7 +140,7 @@
+ 	return security_binder_transfer_binder_ptr(from, to);
+ }
+ 
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 2))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 14, 0))
+ typedef int (*security_binder_transfer_file_ptr_t)(const struct cred *from, const struct cred *to, const struct file *file);
+ static security_binder_transfer_file_ptr_t security_binder_transfer_file_ptr = NULL;
+ int security_binder_transfer_file(const struct cred *from, const struct cred *to, const struct file *file)

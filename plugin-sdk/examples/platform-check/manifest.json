@@ -1,0 +1,11 @@
+{
+  "sdkVersion": 1,
+  "id": "app.kiloray.platform-check",
+  "version": "1.0.0",
+  "name": "判断设备平台",
+  "kind": "node",
+  "platforms": ["android", "ios"],
+  "permissions": [],
+  "inputs": {},
+  "limits": { "timeoutMs": 5000, "maxCalls": 4 }
+}

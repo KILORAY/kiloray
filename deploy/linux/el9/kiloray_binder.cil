@@ -1,0 +1,2 @@
+(allow spc_t spc_t (binder (set_context_mgr call transfer)))
+(allow spc_t binder_device_t (dir (search)))

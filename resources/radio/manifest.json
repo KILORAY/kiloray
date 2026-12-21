@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "abi": "arm64-v8a",
+  "min_sdk": 31,
+  "transport": "AOSP reference-ril local AT socket",
+  "physical_modem": false,
+  "source_sha256": "9ed63400ed0fd5a29eae83e6ff60719ddf6dacde1049b42ee431df7a85eadc91",
+  "sha256": "2c347c3cc6728b7f5f5f2344d0f3b7ef70ed75b1281af5308aac58913332f058",
+  "bytes": 552288
+}

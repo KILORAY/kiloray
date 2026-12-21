@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "main_class": "app.kiloray.codec.Screen",
+  "sha256": "4d746ae5aff381bb98e8413c1efb1046969e1b0d8c678049255fe5fc85d5f224",
+  "bytes": 13640,
+  "source_sha256": "5a7c1b76fc88b10eb99e04ffa945115161600963a5bab99a06278c93db19e9ef",
+  "min_sdk": 31
+}

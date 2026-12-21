@@ -1,0 +1,9 @@
+service vendor.kiloray-radio-aidl /vendor/bin/hw/kiloray-radio-aidl-service
+    class hal
+    user radio
+    group radio system
+    interface aidl android.hardware.radio.config.IRadioConfig/default
+    interface aidl android.hardware.radio.data.IRadioData/slot1
+    interface aidl android.hardware.radio.modem.IRadioModem/slot1
+    interface aidl android.hardware.radio.network.IRadioNetwork/slot1
+    interface aidl android.hardware.radio.sim.IRadioSim/slot1

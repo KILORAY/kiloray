@@ -1,0 +1,10 @@
+on post-fs-data
+    mkdir /data/vendor/kiloray-sensors 0700 system system
+
+service vendor.kiloray-sensors /vendor/bin/hw/kiloray-sensors-service
+    class hal
+    user system
+    group system input
+    socket kiloray_sensors stream 0660 system system
+    interface aidl android.hardware.sensors.ISensors/default
+

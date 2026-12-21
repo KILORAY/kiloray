@@ -1,0 +1,27 @@
+[Unit]
+Description=KILORAY HTTPS and WebSocket endpoint
+Wants=kiloray-host.service
+After=kiloray-host.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/kiloray/current
+LoadCredential=public.json:/etc/kiloray/public.json
+ExecStart=/usr/bin/node /opt/kiloray/current/public-gateway.cjs
+DynamicUser=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+Restart=always
+RestartSec=4
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

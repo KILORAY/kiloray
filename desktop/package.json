@@ -1,0 +1,49 @@
+{
+  "name": "kiloray",
+  "productName": "KILORAY",
+  "bin": {
+    "kiloray": "bin/kiloray"
+  },
+  "version": "1.0.0",
+  "private": true,
+  "description": "KILORAY（千曜）— 一机万象。",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "package:mac": "npm run build && bash scripts/package-mac.sh",
+    "package:win": "npm run build && node scripts/package-win.cjs",
+    "start": "electron .",
+    "typecheck": "vue-tsc --noEmit",
+    "test:flow": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-flow-stability.cjs",
+    "test:phone": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-phone.cjs",
+    "test:density": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-wall-density.cjs",
+    "test:latency": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-touch-latency.cjs",
+    "test:live-wall": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-live-wall.cjs",
+    "test:languages": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-ui.cjs --languages",
+    "test:ui": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-ui.cjs"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "lucide-vue-next": "^0.475.0",
+    "mediabunny": "1.66.8",
+    "pinia": "^3.0.1",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "electron": "^38.8.6",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vue-tsc": "^3.4.2"
+  }
+}

@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
+python=/usr/bin/python3
+if [[ -x /usr/bin/python3.11 && -d /opt/kiloray/el9-v1 ]]; then python=/usr/bin/python3.11; fi
+if [[ "${1:-}" == relay ]]; then
+  shift
+  exec "$python" -IBu /opt/kiloray/current/deploy/linux/relay.py "$@"
+fi
+if [[ "${1:-}" == tune ]]; then
+  shift
+  exec "$python" -IBu /opt/kiloray/current/deploy/linux/tune.py "$@"
+fi
+if [[ "${1:-}" == plugin ]]; then
+  shift
+  exec "$python" -IBu /opt/kiloray/current/deploy/linux/plugin_cli.py "$@"
+fi
+if [[ "${1:-}" == encoders ]]; then
+  shift
+  exec "$python" -IBu /opt/kiloray/current/tools/probe-video-encoders.py "$@"
+fi
+if [[ "${1:-}" == x86 ]]; then
+  case "${2:-}" in
+    setup) shift 2
+      if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --no-pull ) ]]; then echo 'sudo kiloray x86 setup [--no-pull]'; exit 2; fi
+      exec "$python" -IBu /opt/kiloray/current/deploy/linux/image.py --android 16 --arm-translation required "$@" ;;
+    build) shift 2; exec "$python" -IBu /opt/kiloray/current/build-x86-arm-image.py "$@" ;;
+    verify) shift 2; exec "$python" -IBu /opt/kiloray/current/verify-x86-translation.py "$@" ;;
+    *) echo 'sudo kiloray x86 {setup|build --overlay DIR --bridge ndk|verify --profile NAME}'; exit 2 ;;
+  esac
+fi
+cd /opt/kiloray/current
+if (( $# != 1 )); then set -- help; fi
+case "$1" in
+  status|restart|rotate|pair) exec "$python" -IBu deploy/linux/installer.py --admin "$1" ;;
+  logs) exec journalctl --no-pager -n 100 -u kiloray-control -u kiloray-kernel -u kiloray-host -u kiloray-public -u kiloray-relay ;;
+  *) echo 'kiloray {status|logs|pair|rotate|restart|relay|tune|plugin|encoders|x86}'; exit 2 ;;
+esac

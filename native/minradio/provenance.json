@@ -1,0 +1,235 @@
+{
+  "commit": "5688f7eb1e117ed26e642a695de300b7683acb87",
+  "source": "radio/aidl/minradio",
+  "archive_sha256": "bca2b1862600c026dd1d5687e5077edce5c7bb1cc8c5730317a05d919e828a09",
+  "files": [
+    {
+      "path": "libminradio/Android.bp",
+      "sha256": "82ff50ad8b65b99d0809d3ada34a33f1bb256f294f203afa702a08de74639d90"
+    },
+    {
+      "path": "libminradio/RadioSlotBase.cpp",
+      "sha256": "a9512f9ad3541fdbd115740985fb15ec09e75d4245e08db93d485b0925268916"
+    },
+    {
+      "path": "libminradio/ResponseTracker.cpp",
+      "sha256": "95d03bddc0b86cab0d06b22491943477d076fd98207883364db460cc8eaa71de"
+    },
+    {
+      "path": "libminradio/SlotContext.cpp",
+      "sha256": "7bc935cac9861b770ad850ad9f02df19636ecb9e3266673b40c6d58f582f1541"
+    },
+    {
+      "path": "libminradio/config/RadioConfig.cpp",
+      "sha256": "48170f6f21af780809262a4aa6506387402156cfb4f0153bbbead5a6a7a7c283"
+    },
+    {
+      "path": "libminradio/data/RadioData.cpp",
+      "sha256": "c5e6680eba09b22a3c7f94664572441360c0604f944a816fe10ecfce45a2b507"
+    },
+    {
+      "path": "libminradio/include/libminradio/GuaranteedCallback.h",
+      "sha256": "411d87192c939f066d8555b70dea1a5ba7b1fd48cecf9c2fb77b378ab9a783c6"
+    },
+    {
+      "path": "libminradio/include/libminradio/RadioSlotBase.h",
+      "sha256": "bba958a7a45d30cf556fddef18265325c54eee26d527b6c47fe401ba57967522"
+    },
+    {
+      "path": "libminradio/include/libminradio/ResponseTracker.h",
+      "sha256": "a3a67f550bcb62bd308b080d4ff7889e4036e8bd3e00fa70dbeb8a6773bc4471"
+    },
+    {
+      "path": "libminradio/include/libminradio/SlotContext.h",
+      "sha256": "2571b9940546de4220d1f26a6a8265d4947626ae8e08599c8f9a36dea41dff16"
+    },
+    {
+      "path": "libminradio/include/libminradio/binder_printing.h",
+      "sha256": "28844e85e9fbf5b24c7994bb2ce13c2ece6f54205560dd433b44cc83f951fc19"
+    },
+    {
+      "path": "libminradio/include/libminradio/config/RadioConfig.h",
+      "sha256": "d37d39c7f07e93d58569a0854c8f48b4b6e68fa25cd233c44b3c851ec94af316"
+    },
+    {
+      "path": "libminradio/include/libminradio/data/RadioData.h",
+      "sha256": "013d12e1c07d1545a54debd9fcc974966d8cd59b3eca33e983d0ed3a4a8db90c"
+    },
+    {
+      "path": "libminradio/include/libminradio/debug.h",
+      "sha256": "94ecba3aeca8f73e8de54ed31152f97b14c49eef1b1bc941e43f451527fa4432"
+    },
+    {
+      "path": "libminradio/include/libminradio/modem/RadioModem.h",
+      "sha256": "823dcde939b8a05a674bc699c5dde8218d9424f20aeaf23edac43cca2d17b871"
+    },
+    {
+      "path": "libminradio/include/libminradio/network/RadioNetwork.h",
+      "sha256": "b6917a556db778c6696a1175277ae7f84fd86eff540a0151b4426d1592df3b0e"
+    },
+    {
+      "path": "libminradio/include/libminradio/network/RadioNetworkResponseTracker.h",
+      "sha256": "ee982ea427915ea9b8937c0bdb6929369d1710e2824742659debc141b3703e2b"
+    },
+    {
+      "path": "libminradio/include/libminradio/network/structs.h",
+      "sha256": "23e6277ff660c5c037d97a6fd070ccd670cdf3a804c5d31b36dee925645aa9ae"
+    },
+    {
+      "path": "libminradio/include/libminradio/response.h",
+      "sha256": "df7c107c76a77fd48ff3bdd2343babc9d475f21d74ca7cdb0ba3729fe07aa44e"
+    },
+    {
+      "path": "libminradio/include/libminradio/sim/App.h",
+      "sha256": "1b0ac70d7b76b850e1fc6e0b05c4f9ecc6a32af44070d90e4ec3047340170abf"
+    },
+    {
+      "path": "libminradio/include/libminradio/sim/AppManager.h",
+      "sha256": "4f058b960073e2909190de151520d2f57c01268954ac3c37fc79681b2bf449a1"
+    },
+    {
+      "path": "libminradio/include/libminradio/sim/Filesystem.h",
+      "sha256": "7a05d95ddcb4578fe7ee37db2b82dab1f71bdbec2bbe9f0da456f6d957a2f24d"
+    },
+    {
+      "path": "libminradio/include/libminradio/sim/IccConstants.h",
+      "sha256": "a733460a3f88de2dd5af37083b63c6402de723daa089bbb821ad53761547e1c8"
+    },
+    {
+      "path": "libminradio/include/libminradio/sim/IccUtils.h",
+      "sha256": "8701645712eb896a5b7581236d176a36d2a38d91ac12634c66bbbf4434061721"
+    },
+    {
+      "path": "libminradio/include/libminradio/sim/RadioSim.h",
+      "sha256": "bdc9d763b73145b5f9aa2aa2d1af75a5a939973f0bc3898d7414c603b3261f42"
+    },
+    {
+      "path": "libminradio/include/libminradio/sim/apps/AraM.h",
+      "sha256": "b6b237a6eb18d3a90d4300871eceb2cb20d534ad87af785d5430e3d0748b1c38"
+    },
+    {
+      "path": "libminradio/include/libminradio/sim/apps/FilesystemApp.h",
+      "sha256": "21b0f0c9039ec89d56e746fd36bffb1f76b8eb354265e2fa160313a54d65462a"
+    },
+    {
+      "path": "libminradio/modem/RadioModem.cpp",
+      "sha256": "19ec0ba3c7b375701fb0cc1d36f8f879b5ed6a05d6ddf9e97300424171b304ca"
+    },
+    {
+      "path": "libminradio/network/RadioNetwork.cpp",
+      "sha256": "c10a481a856911dd7c05f8a7f9797878aa6c8ec4716aca50bdc82a83689cf2da"
+    },
+    {
+      "path": "libminradio/network/RadioNetworkResponseTracker.cpp",
+      "sha256": "c120421fff6e17b05a5d2bb38dc89ba2b03cc3dc2d6b1fca91edbcaa7d3fa9e5"
+    },
+    {
+      "path": "libminradio/network/structs.cpp",
+      "sha256": "aa9cc8a482f1f76b4e4b664cfe03f4f4458b43335960c05d52bbaad39424e608"
+    },
+    {
+      "path": "libminradio/response.cpp",
+      "sha256": "9794803447dd8b65e5ebe7ef405b631891e5cf4f3ee674cb4aac26d4ac139c3d"
+    },
+    {
+      "path": "libminradio/sim/App.cpp",
+      "sha256": "6d40dc0d8ce7923c1d0ac3e372bd4cd6e920d4174888a29bcc7ab6ba2de13459"
+    },
+    {
+      "path": "libminradio/sim/AppManager.cpp",
+      "sha256": "a224aa96a757532abf31c8bfb660df0ec8d8d8fcba623fc4f9930407110152f2"
+    },
+    {
+      "path": "libminradio/sim/Filesystem.cpp",
+      "sha256": "8010ccc8b29ff6183a8718b3f6aada375f73e3623827ecc7a4cc83d0a7ace2e0"
+    },
+    {
+      "path": "libminradio/sim/IccUtils.cpp",
+      "sha256": "8389dbf6c12d6d3660a37ac7cb361bf1d7d928ba05591e5e94f14f6c4cc9a88d"
+    },
+    {
+      "path": "libminradio/sim/RadioSim.cpp",
+      "sha256": "823d7aeb6ed28bc4f7facd1acdb4f80e4cd980757dd848a106d606c5632367ce"
+    },
+    {
+      "path": "libminradio/sim/apps/AraM.cpp",
+      "sha256": "4cd8c312481192f2a60ae163654305dff18ae753ab1dc18e4846773360890e9f"
+    },
+    {
+      "path": "libminradio/sim/apps/FilesystemApp.cpp",
+      "sha256": "f64a2984cfc9eaf1e1f106bf2c1bea7a72f5fc50e298ec6e0e339efef03b22f6"
+    },
+    {
+      "path": "libminradio/sim/apps/tlv.cpp",
+      "sha256": "d886c62c94e9021cdefa254a6c402da7941dc7af37bc3de5e2ddb5ef4c5ef2a9"
+    },
+    {
+      "path": "libminradio/sim/apps/tlv.h",
+      "sha256": "01696323ce36bd9593cf1a56c4a9f0249ac8be338f476863302c3722bbc25c2e"
+    },
+    {
+      "path": "minradio-example/Android.bp",
+      "sha256": "cb14827ab70277aadbdea65fa6b7ccbca0e92db3b9e8d9f0672f8030b843c612"
+    },
+    {
+      "path": "minradio-example/apex_manifest.json",
+      "sha256": "8396b8033369d842c69df41c6a222503defd4fd67dff5ba30ac51033774c00b6"
+    },
+    {
+      "path": "minradio-example/file_contexts",
+      "sha256": "7ce902066576eb363bfba52c46f80e57d0bb3c067939339db3773a1d336c3674"
+    },
+    {
+      "path": "minradio-example/impl/RadioConfig.cpp",
+      "sha256": "3d9248ea083b6e90606e5b35c83ac6abee0d8d717cb4194cdebc8b2c7043fea7"
+    },
+    {
+      "path": "minradio-example/impl/RadioConfig.h",
+      "sha256": "06eabed98420a27cfbe5b9356ea34d83e8b21f11de49368ba14681479d36cbe3"
+    },
+    {
+      "path": "minradio-example/impl/RadioData.cpp",
+      "sha256": "f6418c5e0afc93f4356b89001f9eaef11a5e9e45c3f8ed9936f5bcb29a369b5e"
+    },
+    {
+      "path": "minradio-example/impl/RadioData.h",
+      "sha256": "1df247fdb601f245fa308166b1fbdc9dc9c083459a6f8c6747c6ad22accb3cf9"
+    },
+    {
+      "path": "minradio-example/impl/RadioModem.cpp",
+      "sha256": "d5b79c814d08ade2e3176b00205c973e2eedb6c754ad78d9a72871c7485d3972"
+    },
+    {
+      "path": "minradio-example/impl/RadioModem.h",
+      "sha256": "d94a66bf783809dc27aa1fc7688b6afb32d19ca51eab24a644ad7fd0bc809350"
+    },
+    {
+      "path": "minradio-example/impl/RadioNetwork.cpp",
+      "sha256": "b1f16b5a0d8843233d709f91c1faf25bab590c270d8c791c39e925844f9e6605"
+    },
+    {
+      "path": "minradio-example/impl/RadioNetwork.h",
+      "sha256": "c92b1677d89619835d75d998b6f2ddb68115c9579a62ccecc8592d6b4aecc3f5"
+    },
+    {
+      "path": "minradio-example/impl/RadioSim.cpp",
+      "sha256": "6b8fc1ec2bd8cc0c69e6b362d03f66c033dd2103b79658dcf23a14f757aa9db0"
+    },
+    {
+      "path": "minradio-example/impl/RadioSim.h",
+      "sha256": "216c431d3ca628f3eb3ad064cdae677eee345e1d59ced2e8674d93d365de2cf8"
+    },
+    {
+      "path": "minradio-example/minradio-example.rc",
+      "sha256": "82c2a178a362193f58232a9b5b54b3a2964b47e521eba79e7314da3633bf2ba0"
+    },
+    {
+      "path": "minradio-example/minradio-example.xml",
+      "sha256": "5d8f3caf684b20faac10faf2771521982e93d0149c5da59e3f0afe9b78679088"
+    },
+    {
+      "path": "minradio-example/service.cpp",
+      "sha256": "9149f0fe76ee483527b45d7e7ada7c82f47834026e05d2fd40d356dfa986acaf"
+    }
+  ]
+}

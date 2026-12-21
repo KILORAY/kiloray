@@ -1,0 +1,77 @@
+# Independent native ARM64 Android runtime. No host home directory mounts.
+minimumLimaVersion: 2.3.0
+vmType: vz
+arch: aarch64
+cpus: 4
+memory: 8GiB
+disk: 24GiB
+images:
+- location: https://cloud-images.ubuntu.com/releases/noble/release-20261017/ubuntu-24.04-server-cloudimg-arm64.img
+  arch: aarch64
+  digest: sha256:50e24e1fb79e89116e939d90aa7738f7af48c442fa1bc2510131e0b39c50348e
+mounts: []
+containerd:
+  system: false
+  user: false
+provision:
+- mode: system
+  script: |
+    #!/bin/bash
+    set -euxo pipefail
+    export DEBIAN_FRONTEND=noninteractive
+    if ! command -v docker >/dev/null || ! modinfo ashmem_linux >/dev/null 2>&1; then
+      apt-get update
+      apt-get install -y docker.io curl ca-certificates build-essential \
+        "linux-modules-extra-$(uname -r)" "linux-headers-$(uname -r)"
+    fi
+    printf '%s\n' 'options binder_linux devices=binder,hwbinder,vndbinder' > /etc/modprobe.d/kiloray-binder.conf
+    printf '%s\n' binder_linux > /etc/modules-load.d/kiloray-binder.conf
+    modprobe binder_linux devices=binder,hwbinder,vndbinder
+    # Support kernels which expose Binder only through binderfs.
+    if [ ! -e /dev/binder ]; then
+      mkdir -p /dev/binderfs
+      mountpoint -q /dev/binderfs || mount -t binder binder /dev/binderfs
+      for node in binder hwbinder vndbinder; do
+        test -e "/dev/binderfs/$node"
+        ln -sfn "/dev/binderfs/$node" "/dev/$node"
+      done
+    fi
+    # Android16 libcutils needs ashmem IOCTL compatibility, absent in stock 6.8 memfd.
+    # Pinned GPLv2 source: remote-android/redroid-modules PR23 (not yet merged).
+    if ! test -c /dev/ashmem; then
+      module_archive=/tmp/kiloray-redroid-modules.tar.gz
+      curl --retry 3 --max-time 120 -fL \
+        https://codeload.github.com/remote-android/redroid-modules/tar.gz/1ec533fa82ecb2d34a45141a10fbc7b4d80c1d7a \
+        -o "$module_archive"
+      printf '%s  %s\n' 074969e25a39aaacfdbac69f0a30c7b57dfef0dc4e8120f21770f867ecc53a43 "$module_archive" | sha256sum -c -
+      module_source=/usr/local/src/kiloray-ashmem-1ec533f
+      mkdir -p "$module_source"
+      tar -xzf "$module_archive" --strip-components=1 -C "$module_source"
+      make -C "/lib/modules/$(uname -r)/build" M="$module_source/ashmem" -j2 modules
+      install -Dm644 "$module_source/ashmem/ashmem_linux.ko" "/lib/modules/$(uname -r)/extra/kiloray/ashmem_linux.ko"
+      depmod -a
+      modprobe ashmem_linux
+    fi
+    test -c /dev/ashmem
+    chmod 0666 /dev/ashmem
+    printf '%s\n' ashmem_linux > /etc/modules-load.d/kiloray-ashmem.conf
+    printf '%s\n' 'KERNEL=="ashmem", MODE="0666"' > /etc/udev/rules.d/99-kiloray-ashmem.rules
+    modprobe iptable_raw
+    modprobe ip6table_raw
+    printf '%s\n' iptable_raw ip6table_raw > /etc/modules-load.d/kiloray-netd.conf
+    systemctl enable --now docker
+probes:
+- script: |
+    #!/bin/sh
+    set -eu
+    test -e /dev/binder
+    test -e /dev/hwbinder
+    test -e /dev/vndbinder
+    test -c /dev/ashmem
+    sudo docker info >/dev/null
+  hint: Check cloud-init-output.log and binder_linux in the isolated Linux guest.
+portForwards:
+- guestSocket: /var/run/docker.sock
+  hostSocket: "{{.Dir}}/sock/docker.sock"
+message: |
+  Independent Android runtime ready. Docker socket: {{.Dir}}/sock/docker.sock

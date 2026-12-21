@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "abi": "x86_64",
+  "min_sdk": 31,
+  "aidl_version": 4,
+  "aosp_commit": "5688f7eb1e117ed26e642a695de300b7683acb87",
+  "physical_modem": false,
+  "source_sha256": "13fb0ec4f794021d989ed3337f030c533dd53292550f58b91d7a0161995dbd7a",
+  "network_source_sha256": "bbcde6b8d9b6bcdcf9ef05cb7319c28be1fa15eee48ddcf503234faae6900db3",
+  "sha256": "d86938f8c6762842ba7c6dfac8ee961bf8291a4bbc8623c7cad23a86a37f3d74",
+  "bytes": 1629472
+}

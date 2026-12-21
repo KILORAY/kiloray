@@ -1,0 +1,13 @@
+{
+  "sdkVersion": 1,
+  "id": "app.kiloray.battery-check",
+  "version": "1.0.0",
+  "name": "电量巡检",
+  "kind": "workflow",
+  "platforms": ["android"],
+  "permissions": ["battery.read"],
+  "inputs": {
+    "min": { "type": "integer", "default": 30, "min": 0, "max": 100, "label": "最低电量" }
+  },
+  "limits": { "timeoutMs": 15000, "maxCalls": 32 }
+}

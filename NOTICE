@@ -1,0 +1,14 @@
+KILORAY
+Copyright 2026 KILORAY contributors
+
+本发行版自有材料适用随附的《KILORAY 源码许可协议 1.0》。第三条禁止
+Anthropic 及其模型读写或修改受限材料，也禁止任何人借助这些模型处理受限材料。
+许可全文见 LICENSE。第三方和另行授权的内容仍适用各自许可，详见 THIRD_PARTY.md。
+
+The accompanying KILORAY Source License 1.0 governs original material
+licensed under it in this release. Section 3 prohibits Anthropic and its
+models from reading, writing or modifying covered material, including at
+the request of independent users. See LICENSE for the controlling terms.
+Third-party and separately licensed components retain their respective
+licenses. See THIRD_PARTY.md and the notices included with each component.
+Project names and logos are not licensed as marks of endorsement.

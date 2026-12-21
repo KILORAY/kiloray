@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KILORAY（千曜） — 独立云手机控制台</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --fg:#e6edf3; --muted:#8b949e; --accent:#2f81f7; --ok:#3fb950; --warn:#d29922; --err:#f85149; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; border-bottom:1px solid var(--border); background:var(--card); position:sticky; top:0; z-index:10; }
+  header h1 { margin:0; font-size:16px; display:flex; align-items:center; gap:8px; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:12px; background:#21262d; color:var(--muted); border:1px solid var(--border); }
+  .pill.ok { color:var(--ok); border-color:rgba(63,185,80,.4); }
+  .pill.warn { color:var(--warn); border-color:rgba(210,153,34,.4); }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; padding:12px 20px; border-bottom:1px solid var(--border); align-items:center; }
+  .metric { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px 12px; min-width:140px; }
+  .metric small { display:block; color:var(--muted); font-size:11px; }
+  .metric b { font-size:14px; }
+  button { background:#21262d; color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 12px; cursor:pointer; font-size:12px; }
+  button:hover { border-color:#58a6ff; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--err); border-color:rgba(248,81,73,.4); }
+  main { display:grid; grid-template-columns:1fr 380px; gap:16px; padding:16px 20px; align-items:start; }
+  @media (max-width:1024px) { main { grid-template-columns:1fr; } }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+  .card.active { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .thumb { height:180px; background:#090c10; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; }
+  .thumb img { max-height:100%; max-width:100%; object-fit:contain; }
+  .thumb .state { position:absolute; top:8px; left:8px; }
+  .card-body { padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  .card-title { font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .meta { font-size:11px; color:var(--muted); word-break:break-all; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; position:sticky; top:66px; }
+  .screen-wrap { background:#000; border-radius:8px; overflow:hidden; text-align:center; margin:10px 0; position:relative; min-height:360px; display:flex; align-items:center; justify-content:center; }
+  .screen-wrap img { max-width:100%; max-height:520px; cursor:crosshair; user-select:none; }
+  .tabs { display:flex; gap:6px; border-bottom:1px solid var(--border); padding-bottom:8px; margin-bottom:10px; }
+  .tabs button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  input, select, textarea { width:100%; background:#0d1117; color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font:inherit; }
+  pre { background:#090c10; border:1px solid var(--border); border-radius:6px; padding:8px; max-height:180px; overflow:auto; font-size:11px; margin:6px 0 0; white-space:pre-wrap; }
+  dialog { background:var(--card); color:var(--fg); border:1px solid var(--border); border-radius:10px; width:min(480px,94vw); padding:18px; }
+  dialog::backdrop { background:rgba(0,0,0,.65); }
+  .field { margin-bottom:10px; }
+  .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KILORAY（千曜） <span id="healthPill" class="pill">连接中…</span></h1>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button onclick="openCreate()">+ 新建云机</button>
+    <button onclick="refreshAll()">刷新</button>
+  </div>
+</header>
+
+<section class="bar" id="metricsBar">
+  <div class="metric"><small>Linux 内核</small><b id="mKernel">-</b></div>
+  <div class="metric"><small>宿主机资源</small><b id="mHw">-</b></div>
+  <div class="metric"><small>数据卷存储</small><b id="mDisk">-</b></div>
+  <div class="metric"><small>已验证镜像</small><b id="mImgs">-</b></div>
+  <div class="metric"><small>云机总数 / 运行中</small><b id="mCount">-</b></div>
+</section>
+
+<main>
+  <section>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <aside class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <b id="selTitle">未选择云机</b>
+      <span id="selId" class="meta"></span>
+    </div>
+    <div class="tabs" style="margin-top:8px">
+      <button class="active" onclick="switchTab('screen',this)">实时操控</button>
+      <button onclick="switchTab('tools',this)">Shell / 剪贴板</button>
+      <button onclick="switchTab('logs',this)">接口日志</button>
+    </div>
+
+    <div id="tab-screen">
+      <div class="screen-wrap" id="screenWrap">
+        <span class="meta">点击左侧运行中的云机开始操控</span>
+      </div>
+      <div class="actions" style="justify-content:center">
+        <button onclick="sendKey(4)">◀ 返回</button>
+        <button onclick="sendKey(3)">● 主页</button>
+        <button onclick="sendKey(187)">■ 多任务</button>
+        <button onclick="refreshScreen()">刷新画面</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input id="txtInput" placeholder="输入文本（支持中文）…">
+        <button class="primary" style="flex:0 0 auto" onclick="sendText()">发送</button>
+      </div>
+    </div>
+
+    <div id="tab-tools" style="display:none">
+      <div class="field">
+        <label>Android Shell</label>
+        <div class="row">
+          <input id="shCmd" value="getprop ro.product.model; uname -a">
+          <button class="primary" style="flex:0 0 auto" onclick="runShell()">执行</button>
+        </div>
+        <pre id="shOut"></pre>
+      </div>
+      <div class="field">
+        <label>剪贴板同步</label>
+        <div class="row">
+          <input id="clipText" placeholder="写入云机剪贴板…">
+          <button style="flex:0 0 auto" onclick="setClip()">写入</button>
+          <button style="flex:0 0 auto" onclick="getClip()">读取</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-logs" style="display:none">
+      <button onclick="loadLogs()">刷新日志</button>
+      <pre id="logsOut" style="max-height:420px"></pre>
+    </div>
+  </aside>
+</main>
+
+<dialog id="createDlg">
+  <h3 style="margin:0 0 12px">新建 Android 云手机</h3>
+  <div class="field"><label>名称</label><input id="cName" value="cloud-phone-1"></div>
+  <div class="field"><label>镜像</label><select id="cImage"></select></div>
+  <div class="field"><label>机型模板 (ADI)</label><select id="cAdi"><option value="">虚拟默认机型</option></select></div>
+  <div class="row">
+    <div class="field"><label>宽</label><input id="cW" type="number" value="480"></div>
+    <div class="field"><label>高</label><input id="cH" type="number" value="854"></div>
+    <div class="field"><label>内存(MB)</label><input id="cMem" type="number" value="2048"></div>
+  </div>
+  <div class="row">
+    <div class="field"><label>语言地区</label><input id="cLocale" value="en-US"></div>
+    <div class="field"><label>时区</label><input id="cTz" value="UTC"></div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+    <button onclick="document.getElementById('createDlg').close()">取消</button>
+    <button class="primary" onclick="submitCreate()">创建并启动</button>
+  </div>
+</dialog>
+
+<script>
+let devices = [], images = [], adis = [], selected = null, screenTimer = null;
+
+async function api(path, body, method) {
+  const opts = { method: method || (body !== undefined ? 'POST' : 'GET'), headers: {} };
+  if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const res = await fetch(path, opts);
+  return res.json();
+}
+
+async function refreshAll() {
+  try {
+    const [hb, si, hw, imgs, db] = await Promise.all([
+      api('/v1/heartbeat'), api('/v1/systeminfo'), api('/v1/get_hardware_cfg'),
+      api('/v1/get_img_list'), api('/container_api/v1/get_db', {})
+    ]);
+    const ok = hb.code === 200 && hb.data.docker_status;
+    const pill = document.getElementById('healthPill');
+    pill.textContent = ok ? '运行正常 · ' + (hb.data.version || 'KILORAY') : '后端异常';
+    pill.className = 'pill ' + (ok ? 'ok' : 'warn');
+    document.getElementById('mKernel').textContent = (si.data && si.data.kernel_version) || '-';
+    document.getElementById('mHw').textContent = hw.data ? `${hw.data.ncpu || '-'} 核 / ${Math.round(hw.data.mem_total || 0)} MB` : '-';
+    document.getElementById('mDisk').textContent = si.data && si.data.ssd_total ? `${(si.data.ssd_total/1024).toFixed(1)} GB (${(si.data.ssd_percent||0).toFixed(1)}%)` : '-';
+    images = (imgs.code === 200 && Array.isArray(imgs.data)) ? imgs.data : [];
+    document.getElementById('mImgs').textContent = images.map(i => i.name + (i.arm_translation ? ' ['+i.arm_translation+']' : '')).join(', ') || '0';
+    devices = (db.code === 200 && db.data && db.data.list) ? db.data.list : [];
+    const running = devices.filter(d => d.state === 'running').length;
+    document.getElementById('mCount').textContent = `${devices.length} / ${running}`;
+    renderGrid();
+    if (selected) {
+      selected = devices.find(d => d.db_id === selected.db_id) || null;
+      if (selected) refreshScreen();
+    }
+  } catch (e) {
+    document.getElementById('healthPill').textContent = '连接失败: ' + e.message;
+  }
+}
+
+function renderGrid() {
+  const g = document.getElementById('grid');
+  g.innerHTML = devices.map(d => {
+    const run = d.state === 'running';
+    const act = selected && selected.db_id === d.db_id ? ' active' : '';
+    const imgHtml = run ? `<img src="/container_api/v1/screenshots/${d.db_id}?t=${Date.now()}" onerror="this.style.display='none'">` : '<span class="meta">已关机</span>';
+    return `<div class="card${act}">
+      <div class="thumb" onclick="selectDev('${d.db_id}')">
+        <span class="pill ${run?'ok':''} state">${d.state}</span>
+        ${imgHtml}
+      </div>
+      <div class="card-body">
+        <div class="card-title"><span>${d.name || d.db_id}</span><span class="pill">A${d.aosp_version||'16'}</span></div>
+        <div class="meta">${d.db_id} · ${d.model || d.device_type || 'virtual'} · ADB:${d.adb_port}</div>
+        <div class="actions">
+          ${run ? `<button onclick="op('stop','${d.db_id}')">停止</button><button onclick="op('reboot','${d.db_id}')">重启</button>`
+                : `<button class="primary" onclick="op('run','${d.db_id}')">启动</button>`}
+          <button onclick="cloneDev('${d.db_id}','${(d.name||'dev').replace(/'/g,'')}')">克隆</button>
+          <button onclick="renewDev('${d.db_id}')">一键新机</button>
+          <button onclick="op('reset','${d.db_id}')">重置</button>
+          <button onclick="window.open('/backup/export?db_id=${d.db_id}')">备份</button>
+          <button class="danger" onclick="delDev('${d.db_id}')">删除</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('') || '<div class="meta">暂无云机，点击右上角「+ 新建云机」开始。</div>';
+}
+
+function selectDev(id) {
+  selected = devices.find(d => d.db_id === id) || null;
+  document.getElementById('selTitle').textContent = selected ? (selected.name || selected.db_id) : '未选择云机';
+  document.getElementById('selId').textContent = selected ? selected.db_id : '';
+  renderGrid();
+  if (screenTimer) clearInterval(screenTimer);
+  refreshScreen();
+  if (selected && selected.state === 'running') screenTimer = setInterval(refreshScreen, 2500);
+}
+
+function refreshScreen() {
+  const w = document.getElementById('screenWrap');
+  if (!selected || selected.state !== 'running') {
+    w.innerHTML = '<span class="meta">云机未运行</span>'; return;
+  }
+  let img = w.querySelector('img');
+  if (!img) {
+    w.innerHTML = '';
+    img = document.createElement('img');
+    img.onclick = async (ev) => {
+      const rect = img.getBoundingClientRect();
+      const natW = Number(selected.width) || img.naturalWidth || 480;
+      const natH = Number(selected.height) || img.naturalHeight || 854;
+      const x = Math.round((ev.clientX - rect.left) / rect.width * natW);
+      const y = Math.round((ev.clientY - rect.top) / rect.height * natH);
+      await api(`/android_api/v2/${selected.db_id}/input/click`, { x, y });
+      setTimeout(refreshScreen, 350);
+    };
+    w.appendChild(img);
+  }
+  img.src = `/container_api/v1/screenshots/${selected.db_id}?t=${Date.now()}`;
+}
+
+async function sendKey(code) {
+  if (!selected) return;
+  await api(`/android_api/v2/${selected.db_id}/input/keyevent`, { key_code: code });
+  setTimeout(refreshScreen, 350);
+}
+
+async function sendText() {
+  if (!selected) return;
+  const el = document.getElementById('txtInput');
+  if (!el.value) return;
+  await api(`/android_api/v2/${selected.db_id}/input/text`, { text: el.value });
+  el.value = '';
+  setTimeout(refreshScreen, 350);
+}
+
+async function runShell() {
+  if (!selected) return;
+  const cmd = document.getElementById('shCmd').value;
+  const res = await api(`/android_api/v2/${selected.db_id}/system/shell`, { command: cmd });
+  document.getElementById('shOut').textContent = res.code === 200 ? (res.data.stdout || '(empty)') : JSON.stringify(res);
+}
+
+async function setClip() {
+  if (!selected) return;
+  const res = await api(`/android_api/v2/${selected.db_id}/clipboard/set`, { text: document.getElementById('clipText').value });
+  alert(res.code === 200 ? '已写入剪贴板' : res.msg);
+}
+
+async function getClip() {
+  if (!selected) return;
+  const res = await api(`/android_api/v2/${selected.db_id}/clipboard/get`);
+  if (res.code === 200) document.getElementById('clipText').value = res.data.text || '';
+}
+
+async function loadLogs() {
+  const res = await api('/interface_logs/recent?limit=40');
+  const rows = (res.data && res.data.list) || [];
+  document.getElementById('logsOut').textContent = rows.map(r => `${new Date(r.timestamp).toLocaleTimeString()} ${r.method} ${r.path} -> ${r.code} (${r.duration_ms}ms)`).join('\n');
+}
+
+function switchTab(name, btn) {
+  ['screen','tools','logs'].forEach(t => document.getElementById('tab-'+t).style.display = t === name ? '' : 'none');
+  btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (name === 'logs') loadLogs();
+}
+
+async function op(action, id) {
+  await api('/container_api/v1/' + action, { db_ids: [id] });
+  await refreshAll();
+}
+
+async function cloneDev(id, name) {
+  const n = prompt('克隆云机名称', name + '-clone');
+  if (!n) return;
+  await api('/container_api/v1/clone', { db_id: id, user_name: n, count: 1, update_prop: true, bool_start: true });
+  await refreshAll();
+}
+
+async function renewDev(id) {
+  if (!confirm('确认对此云机执行一键新机（随机切换 Android 16 机型）？')) return;
+  await api('/container_api/v1/replace_devinfo', { db_ids: [id], wipeData: false });
+  await refreshAll();
+}
+
+async function delDev(id) {
+  if (!confirm('确认删除云机 ' + id + '？')) return;
+  await api('/container_api/v1/delete', { db_ids: [id] });
+  if (selected && selected.db_id === id) selected = null;
+  await refreshAll();
+}
+
+async function openCreate() {
+  const selImg = document.getElementById('cImage');
+  selImg.innerHTML = images.map(i => `<option value="${i.repository}">${i.name} (Android ${i.android}${i.native_runtime?' · Native HAL':''})</option>`).join('');
+  if (!adis.length) {
+    const r = await api('/v1/get_adi_list?aosp_version=16');
+    adis = (r.code === 200 && r.data && r.data.list) ? r.data.list : [];
+  }
+  const selAdi = document.getElementById('cAdi');
+  selAdi.innerHTML = '<option value="">虚拟默认机型</option>' + adis.map(a => `<option value="${a.adiID}">${a.brand} ${a.model} (ID:${a.adiID})</option>`).join('');
+  document.getElementById('createDlg').showModal();
+}
+
+async function submitCreate() {
+  const adiID = document.getElementById('cAdi').value;
+  const payload = {
+    image_repository: document.getElementById('cImage').value,
+    user_name: document.getElementById('cName').value.trim() || 'cloud-phone',
+    bool_start: true,
+    memory: Number(document.getElementById('cMem').value) || 2048,
+    resolution: { width: Number(document.getElementById('cW').value)||480, height: Number(document.getElementById('cH').value)||854, dpi: 240, fps: 15 },
+    locale: document.getElementById('cLocale').value.trim() || 'en-US',
+    timezone: document.getElementById('cTz').value.trim() || 'UTC',
+    bool_language_country_timezone: true,
+    device_type: adiID ? 'real' : 'virtual',
+  };
+  if (adiID) payload.adiID = adiID;
+  const res = await api('/container_api/v1/create', payload);
+  if (res.code !== 200) { alert('创建失败: ' + res.msg); return; }
+  document.getElementById('createDlg').close();
+  await refreshAll();
+}
+
+refreshAll();
+</script>
+</body>
+</html>

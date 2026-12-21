@@ -1,0 +1,6 @@
+service vendor.kiloray-camera /vendor/bin/hw/kiloray-camera-service
+    class hal
+    user cameraserver
+    group audio camera input drmrpc
+    ioprio rt 4
+    interface aidl android.hardware.camera.provider.ICameraProvider/internal/0

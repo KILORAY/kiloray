@@ -1,0 +1,10 @@
+[Unit]
+Description=KILORAY Android kernel devices
+After=local-fs.target systemd-modules-load.service
+Before=kiloray-control.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/kiloray/current
+ExecStart=/usr/bin/python3 -IBu deploy/linux/kernel.py

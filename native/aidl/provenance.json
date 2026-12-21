@@ -1,0 +1,82 @@
+{
+  "upstream": "https://android.googlesource.com/platform/hardware/interfaces",
+  "commit": "5688f7eb1e117ed26e642a695de300b7683acb87",
+  "license": "Apache-2.0",
+  "files": [
+    {
+      "path": "android/hardware/sensors/AdditionalInfo.aidl",
+      "source": "sensors/aidl/android/hardware/sensors/AdditionalInfo.aidl",
+      "sha256": "14156abb9715ca796cf12a685d45496a5d2000d8dade9d162be7cfd90364bdde"
+    },
+    {
+      "path": "android/hardware/sensors/DynamicSensorInfo.aidl",
+      "source": "sensors/aidl/android/hardware/sensors/DynamicSensorInfo.aidl",
+      "sha256": "1674933dc3c456b7ea4ff24365cf9c2fb1977e441fde1e9094164703a9dea3c6"
+    },
+    {
+      "path": "android/hardware/sensors/Event.aidl",
+      "source": "sensors/aidl/android/hardware/sensors/Event.aidl",
+      "sha256": "3d4a3a22da06aaa61e9cbec3974603215cd7e2a0238c6c6705bda4306ed9f166"
+    },
+    {
+      "path": "android/hardware/sensors/ISensors.aidl",
+      "source": "sensors/aidl/android/hardware/sensors/ISensors.aidl",
+      "sha256": "e6751db93df233fd92cb35e75aa3d7f3150b192ce7603066647437858bda3abd"
+    },
+    {
+      "path": "android/hardware/sensors/ISensorsCallback.aidl",
+      "source": "sensors/aidl/android/hardware/sensors/ISensorsCallback.aidl",
+      "sha256": "d5d1225beb7a18d8f3dfa3a2972e59ba15dbe89f3d0be9963afc843f00e5001d"
+    },
+    {
+      "path": "android/hardware/sensors/SensorInfo.aidl",
+      "source": "sensors/aidl/android/hardware/sensors/SensorInfo.aidl",
+      "sha256": "7180e7b757a7de2f2afb360ba32a8eb29f15413c768692bb694a2541ddafa79f"
+    },
+    {
+      "path": "android/hardware/sensors/SensorStatus.aidl",
+      "source": "sensors/aidl/android/hardware/sensors/SensorStatus.aidl",
+      "sha256": "f28debcb5e20218223faafb5ad9e9bced6c288442d31804de129ddb09784928c"
+    },
+    {
+      "path": "android/hardware/sensors/SensorType.aidl",
+      "source": "sensors/aidl/android/hardware/sensors/SensorType.aidl",
+      "sha256": "b4ea78318632ddccfe6051e73fd90401da0432f643b2beb409ac49be6def4f81"
+    },
+    {
+      "path": "android/hardware/common/Ashmem.aidl",
+      "source": "common/aidl/android/hardware/common/Ashmem.aidl",
+      "sha256": "6d3072f4db3e4b892d1f7734fb0e8c0ff19af2e6b9a6ad3074c53d7b96a0c59b"
+    },
+    {
+      "path": "android/hardware/common/MappableFile.aidl",
+      "source": "common/aidl/android/hardware/common/MappableFile.aidl",
+      "sha256": "10fa29f5aa9faa48053db852391a68e0d46fefa64fe08d60aa8c697e3a0366ba"
+    },
+    {
+      "path": "android/hardware/common/NativeHandle.aidl",
+      "source": "common/aidl/android/hardware/common/NativeHandle.aidl",
+      "sha256": "9a8f22d4bd3c75364be640b028bd7359a39d1783b5cc2b6ed8134990f895b14b"
+    },
+    {
+      "path": "android/hardware/common/fmq/GrantorDescriptor.aidl",
+      "source": "common/fmq/aidl/android/hardware/common/fmq/GrantorDescriptor.aidl",
+      "sha256": "4e38814b664d68a4f01790719a94f5e62539f88b29cdee8dd4268b5fd36b752f"
+    },
+    {
+      "path": "android/hardware/common/fmq/MQDescriptor.aidl",
+      "source": "common/fmq/aidl/android/hardware/common/fmq/MQDescriptor.aidl",
+      "sha256": "32b548039594942b6a468fe4c6a737cfdaf38793d2b036fa0327e4f9dcc5422d"
+    },
+    {
+      "path": "android/hardware/common/fmq/SynchronizedReadWrite.aidl",
+      "source": "common/fmq/aidl/android/hardware/common/fmq/SynchronizedReadWrite.aidl",
+      "sha256": "9486de8c4a3545f64fd2e44e7518575ee6f7ae4ec1430e906740838cdd5cfdc6"
+    },
+    {
+      "path": "android/hardware/common/fmq/UnsynchronizedWrite.aidl",
+      "source": "common/fmq/aidl/android/hardware/common/fmq/UnsynchronizedWrite.aidl",
+      "sha256": "e73d62e142f8b18ca5e9ce209a09a4a6b4ab1e0c9c98eada62bc39be2375160b"
+    }
+  ]
+}

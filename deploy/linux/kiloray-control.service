@@ -1,0 +1,29 @@
+[Unit]
+Description=KILORAY container controller
+Requires=kiloray-kernel.service
+Wants=docker.service
+After=docker.service kiloray-kernel.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/kiloray/current
+Environment=HOME=/var/lib/kiloray
+Environment=TMPDIR=/var/lib/kiloray/tmp
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
+ExecStart=/usr/bin/python3 -Bu server.py --android-runtime --bind 127.0.0.1 --port 18194 --state /var/lib/kiloray/linux-runtime --socket /var/run/docker.sock
+Restart=always
+RestartSec=4
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=180
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/kiloray
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+
+[Install]
+WantedBy=multi-user.target

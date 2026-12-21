@@ -1,0 +1,9 @@
+{
+  "abi": "x86_64",
+  "service": "kiloray-health-service",
+  "interface": "android.hardware.health.IHealth/default",
+  "version": 4,
+  "sha256": "7b18f62dd319c1ad3ef607ae1b03619fad399d2a940cff8759c865bb15ed871c",
+  "size": 538008,
+  "source_sha256": "12d810486ca7e5f294d3102e28dd010c5bc6055f2cab01e69ff6b0cc2de6fdee"
+}

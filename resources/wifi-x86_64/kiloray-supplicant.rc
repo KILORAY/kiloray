@@ -1,0 +1,5 @@
+service vendor.kiloray-supplicant /vendor/bin/hw/kiloray-supplicant-service
+    class hal
+    user root
+    group wifi net_raw net_admin
+    interface aidl android.hardware.wifi.supplicant.ISupplicant/default

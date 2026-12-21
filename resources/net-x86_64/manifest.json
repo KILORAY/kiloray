@@ -1,0 +1,20 @@
+{
+  "curl_version": "8.23.0",
+  "openssl_version": "3.5.9",
+  "min_sdk": 31,
+  "abi": "x86_64",
+  "ca_bundle_sha256": "a3aa1fa1ea9b934de842d60f357bfdc76d805d7cf48a2667afe65cb105117627",
+  "ca_bundle_source": "Android Conscrypt system trust store captured from the dedicated empty native-runtime validation guest",
+  "sha256": "157e1cf7f302df4fb88b2ea6d625a812f90d9328ef5587979b3560dd74347af5",
+  "bytes": 6321560,
+  "sources": [
+    {
+      "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz",
+      "sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
+    },
+    {
+      "url": "https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.xz",
+      "sha256": "8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+const path = require('node:path')
+const fs = require('node:fs')
+const { spawn } = require('node:child_process')
+const root = path.resolve(__dirname, '..')
+const { version } = require('../package.json')
+const [command = 'desktop', ...extra] = process.argv.slice(2)
+if (extra.length || !['desktop', '--help', '-h', '--version', '-v'].includes(command)) {
+  console.error('用法  kiloray [desktop | --version | --help]')
+  process.exitCode = 2
+} else if (['--version', '-v'].includes(command)) {
+  console.log('KILORAY ' + version)
+} else if (['--help', '-h'].includes(command)) {
+  console.log('KILORAY（千曜）\nKILORAY — 一机万象。\n\n  kiloray [desktop]   打开桌面端\n  kiloray --version   显示版本\n  kiloray --help      显示帮助')
+} else {
+  const bundle = path.join(root, 'artifacts/KILORAY.app')
+  const packaged = process.platform === 'darwin' && fs.existsSync(path.join(bundle, 'Contents/MacOS/KILORAY'))
+  if (!packaged && !fs.existsSync(path.join(root, 'dist/index.html'))) {
+    console.error('请先在 desktop 目录运行 npm ci && npm run build')
+    process.exitCode = 1
+  } else {
+    const env = { ...process.env }
+    delete env.ELECTRON_RUN_AS_NODE
+    const child = spawn(packaged ? '/usr/bin/open' : require('electron'), [packaged ? bundle : root], { cwd: root, env, stdio: 'inherit' })
+    child.on('error', error => { console.error(error.message); process.exitCode = 1 })
+    child.on('exit', code => { process.exitCode = code ?? 1 })
+  }
+}

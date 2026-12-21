@@ -1,0 +1,7 @@
+{
+  "name": "kiloray-host",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KILORAY media relay for local development",
+  "dependencies": { "ws": "file:deploy/linux/vendor/ws-8.20.0.tgz" }
+}

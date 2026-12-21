@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "main_class": "app.kiloray.framework.FrameworkBridge",
+  "sha256": "c66d724f886eaa100c445c936ffe5a0b66061abe44fc69c93ccc6c1682701be0",
+  "source_sha256": "4151bdde5d4d5495723e197680bffe414ba7cc4c6621bb44c8f1b9d30929a750",
+  "bytes": 35456,
+  "min_sdk": 31
+}

@@ -1,0 +1,117 @@
+{
+  "upstream": "https://android.googlesource.com/platform/frameworks/native/",
+  "commit": "2827a4a16b0340ecd07c2d5a6c89991799b362bb",
+  "license": "Apache-2.0",
+  "files": [
+    {
+      "path": "android/binder_auto_utils.h",
+      "sha256": "8de4018f17330e3cb68eacd66ef2f10da19ae22b2da0e7f6f6ad4d100607a5f4",
+      "upstream_path": "libs/binder/ndk/include_cpp/android/binder_auto_utils.h"
+    },
+    {
+      "path": "android/binder_enums.h",
+      "sha256": "a4f3b34f5478d5ad820e93eabfa0d5fe82e53a71727ad6f48b5932a043060189",
+      "upstream_path": "libs/binder/ndk/include_cpp/android/binder_enums.h"
+    },
+    {
+      "path": "android/binder_interface_utils.h",
+      "sha256": "9898e1d9b7e35072cc411a4ef419d1fa2d498b356e1c45943b23381497b8e8e3",
+      "upstream_path": "libs/binder/ndk/include_cpp/android/binder_interface_utils.h"
+    },
+    {
+      "path": "android/binder_internal_logging.h",
+      "sha256": "b3dc27d60e3c75629f231f94ab24779af9faeede2c4d605401179265d6d5eea8",
+      "upstream_path": "libs/binder/ndk/include_cpp/android/binder_internal_logging.h"
+    },
+    {
+      "path": "android/binder_parcel_utils.h",
+      "sha256": "8a2171d1b7259a39326e7475f481e54bddbe4d48e7f21e6b865cd8ebb0479dcd",
+      "upstream_path": "libs/binder/ndk/include_cpp/android/binder_parcel_utils.h"
+    },
+    {
+      "path": "android/binder_parcelable_utils.h",
+      "sha256": "9c330de3ef09843d69d54116616efb52e7f442fb3bca28dc7d22f26c8f0fb869",
+      "upstream_path": "libs/binder/ndk/include_cpp/android/binder_parcelable_utils.h"
+    },
+    {
+      "path": "android/binder_to_string.h",
+      "sha256": "f5333debafd787a6dd0ad000fa08f8a0e585764bf994e75dc15a6fe7dd7da6da",
+      "upstream_path": "libs/binder/ndk/include_cpp/android/binder_to_string.h"
+    },
+    {
+      "path": "android/persistable_bundle_aidl.h",
+      "sha256": "7c8522735f137b9c0d74e6899fc65aaca80c3d8ccec2be96199d2bb152bc02b4",
+      "upstream_path": "libs/binder/ndk/include_cpp/android/persistable_bundle_aidl.h"
+    },
+    {
+      "path": "android/binder_ibinder.h",
+      "sha256": "a14409de5fde3a77aa1f65379a55a5aa0a4e892153cae915d79bcf059f78fc62",
+      "upstream_path": "libs/binder/ndk/include_ndk/android/binder_ibinder.h"
+    },
+    {
+      "path": "android/binder_ibinder_jni.h",
+      "sha256": "26565cba489b721240364deb0b042e35dcf282ebd35aa03be051d2ba4d134cb1",
+      "upstream_path": "libs/binder/ndk/include_ndk/android/binder_ibinder_jni.h"
+    },
+    {
+      "path": "android/binder_parcel.h",
+      "sha256": "8f456a94d31c4954e936bc7b2908a7227d721927a25342e7a689fdf367ff677e",
+      "upstream_path": "libs/binder/ndk/include_ndk/android/binder_parcel.h"
+    },
+    {
+      "path": "android/binder_parcel_jni.h",
+      "sha256": "87b43db266c2c3e8fcc319eae7288a106264a3d15f5699cb332cb8bd6b63792c",
+      "upstream_path": "libs/binder/ndk/include_ndk/android/binder_parcel_jni.h"
+    },
+    {
+      "path": "android/binder_status.h",
+      "sha256": "b8413d75df67857b0ffd7d94c082e0222e360f4e69dd38f695d8d4dcaa1f55d4",
+      "upstream_path": "libs/binder/ndk/include_ndk/android/binder_status.h"
+    },
+    {
+      "path": "android/persistable_bundle.h",
+      "sha256": "13f94a098df5d1d5be8750e02e9a3ae7a2a544fb52d071d8a8893378efdd7785",
+      "upstream_path": "libs/binder/ndk/include_ndk/android/persistable_bundle.h"
+    },
+    {
+      "path": "android/binder_ibinder_platform.h",
+      "sha256": "560e5edf7433d7df2eaafeab713e8cdeb5bdad2620e5cfaefb1d3d20118ae4bf",
+      "upstream_path": "libs/binder/ndk/include_platform/android/binder_ibinder_platform.h"
+    },
+    {
+      "path": "android/binder_libbinder.h",
+      "sha256": "4a9784bac4bfb857d2f1eeed529f62c158824a598a8518fecf49d3487a175d32",
+      "upstream_path": "libs/binder/ndk/include_platform/android/binder_libbinder.h"
+    },
+    {
+      "path": "android/binder_manager.h",
+      "sha256": "8421f0e031b078d9161a692ccda2e3acd145db2f1fb37aa97bb41e97d636f066",
+      "upstream_path": "libs/binder/ndk/include_platform/android/binder_manager.h"
+    },
+    {
+      "path": "android/binder_parcel_platform.h",
+      "sha256": "f322bdab762a121b557be401be732098715847956b4be24fa1b2ecfb7281d9d1",
+      "upstream_path": "libs/binder/ndk/include_platform/android/binder_parcel_platform.h"
+    },
+    {
+      "path": "android/binder_process.h",
+      "sha256": "fe9626e20b24d32cfc1c0dc1dc5de1cb80c07489cbb38afc563fa5082bf4a00a",
+      "upstream_path": "libs/binder/ndk/include_platform/android/binder_process.h"
+    },
+    {
+      "path": "android/binder_rpc.h",
+      "sha256": "3200094960514816479fea922f7273ab5f6a61969d5b5f60b6701a7bba9bdebb",
+      "upstream_path": "libs/binder/ndk/include_platform/android/binder_rpc.h"
+    },
+    {
+      "path": "android/binder_shell.h",
+      "sha256": "9ad33163a5849625869264748224c425980b96581346de55602f8b89733d8821",
+      "upstream_path": "libs/binder/ndk/include_platform/android/binder_shell.h"
+    },
+    {
+      "path": "android/binder_stability.h",
+      "sha256": "f62817c8812f73e006675cd3b9ba0293cfa1a36c14cfbe5ea8d38c9f27c0882a",
+      "upstream_path": "libs/binder/ndk/include_platform/android/binder_stability.h"
+    }
+  ]
+}

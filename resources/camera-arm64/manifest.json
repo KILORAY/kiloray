@@ -1,0 +1,9 @@
+{
+  "abi": "arm64-v8a",
+  "service": "kiloray-camera-service",
+  "interface": "android.hardware.camera.provider.ICameraProvider/internal/0",
+  "version": 2,
+  "sha256": "3c6e3a75ab731b7b9fe2c63464d11fb5029f6d47fcdf39dac42914bc354a114b",
+  "size": 187576,
+  "source_sha256": "c3f752bfec7d4c40319c7ef4ce706d5ede5ea7d920a15d4714cbf1821d5e5b50"
+}

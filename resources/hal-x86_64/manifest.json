@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "abi": "x86_64",
+  "min_sdk": 31,
+  "interface": "android.hardware.sensors.ISensors/default",
+  "aidl_version": 3,
+  "aidl_hash": "b051523be857524c99057b69f253a7d0bd295400",
+  "aosp_commit": "5688f7eb1e117ed26e642a695de300b7683acb87",
+  "source_sha256": "8049049a7fad6d78d8615b6f0a54206f8179765f0591adde3740665e5440f64a",
+  "sha256": "124f10d80d508bf605744a7b6177887f6604b375836b722342afb8bbae2d8234",
+  "bytes": 619824
+}

@@ -1,0 +1,9 @@
+{
+  "abi": "arm64-v8a",
+  "service": "kiloray-supplicant-service",
+  "interface": "android.hardware.wifi.supplicant.ISupplicant/default",
+  "version": 3,
+  "sha256": "32a6d77950571cd1c1bf2f7762a828d0ec9a8e008f6e157a3cc6f77d223f622c",
+  "size": 172696,
+  "source_sha256": "635c302612ffcb2906b94dadeb1a1ddeb7cd04712840f9329f80c5834c44936a"
+}

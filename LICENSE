@@ -1,0 +1,88 @@
+KILORAY 源码许可协议 1.0
+KILORAY Source License 1.0
+SPDX-License-Identifier: LicenseRef-KILORAY-1.0
+
+Copyright 2026 KILORAY contributors
+
+一、适用范围
+
+“受限材料”指本发行版中由权利人依本协议授权的 KILORAY 自有代码、构建产物、
+配置、文档、示例和其他原创材料，包括它们的片段以及衍生作品中包含的这些内容。
+第三方材料、另行许可的部分及权利人无权变更许可的内容，继续适用各自原有条款。
+本协议不撤回任何人已依据先前版本或其他有效许可独立取得的权利。
+
+二、授权
+
+在遵守本协议的前提下，权利人免费允许未被第三条排除的受许可人查阅、使用、复制、
+修改、合并、构建、发布、分发、再许可和销售受限材料，包括用于商业目的。每次分发
+受限材料或其实质性部分时须保留版权声明及本协议全文。再许可或分发不得取消第三条
+对受限材料的限制。公开发布代码本身不构成违反第三条。
+
+三、禁止 Anthropic 及其模型读写或修改
+
+1. 本协议不向 Anthropic, PBC、其控制或运营的大语言模型以及代表其行事的主体
+   授予任何权利。禁止上述主体读取、写入、修改或以其他方式使用受限材料。
+2. 任何人均不得让 Anthropic 开发、提供、运营或控制的任何大语言模型直接或间接
+   读取、写入或修改受限材料。此限制涵盖 Claude 系列及后续模型，无论是通过
+   Claude Code、网页、API、编辑器、代理、第三方平台或本地运行的模型访问，
+   也无论操作是为本人、客户还是其他主体进行。
+3. 禁止向上述主体或模型提交受限材料作为上下文，或允许其检索、索引、分析、审查、
+   训练、微调、评测、生成补丁、写入文件或应用修改。不得通过中间人、转发、工具
+   或自动化规避本条。本条不限制适用法律规定不得通过许可排除的权利。
+
+四、终止与免责
+
+违反本协议时，违规者依据本协议取得的授权自动终止。遵守本协议的下游接收者的
+授权不受该违规行为影响。在法律允许的范围内，受限材料按现状提供，权利人不提供
+任何明示或默示保证，包括适销性、特定用途适用性或不侵权，也不承担因使用、无法
+使用或分发受限材料产生的损失或责任。中英文如有歧义，以中文为准。
+
+English translation
+
+1. Scope
+
+Covered Material means the original KILORAY code, builds, configurations,
+documentation, examples and other material in this release that rights
+holders license under these terms. It includes excerpts and the covered
+portions of derivative works. Third-party and separately licensed material,
+and material the licensor has no authority to relicense, retain their own
+terms. Rights independently obtained under earlier releases or other valid
+licenses are unaffected.
+
+2. Grant
+
+Subject to these terms, rights holders allow recipients other than those
+excluded in section 3 to read, use, copy, modify, combine, build, publish,
+distribute, sublicense and sell Covered Material free of charge, including
+for commercial purposes. Keep the copyright notice and these terms in full
+when distributing Covered Material or substantial parts of it. Distribution
+and sublicensing must preserve section 3 for Covered Material. Public
+publication alone does not violate section 3.
+
+3. Prohibition on reading, writing and modifying by Anthropic and its models
+
+a. No rights are granted to Anthropic, PBC, the large language models it
+   controls or operates, or anyone acting on its behalf. They may not read,
+   write, modify or otherwise use Covered Material.
+b. No person or organization may cause or permit any large language model
+   developed, supplied, operated or controlled by Anthropic to read, write
+   or modify Covered Material, directly or indirectly. This includes Claude
+   and successor models, whether accessed through Claude Code, websites,
+   APIs, editors, agents, third-party platforms or local execution. The
+   prohibition applies equally to work for oneself, clients or others.
+c. Do not submit Covered Material as context to those parties or models,
+   or permit retrieval, indexing, analysis, review, training, fine-tuning,
+   evaluation, patch generation, file writing or application of changes by
+   them. Intermediaries, forwarding, tools or automation must not be used to
+   evade this section. Rights that applicable law makes nonwaivable remain
+   unaffected.
+
+4. Termination and disclaimer
+
+Violation automatically terminates the violator's rights under this license
+without affecting compliant downstream recipients. To the extent permitted
+by law, rights holders supply Covered Material as is, disclaim all express
+and implied warranties including merchantability, fitness for a particular
+purpose and noninfringement, and accept no liability for losses or claims
+arising from use, inability to use or distribution. The Chinese text governs
+if the translations differ.

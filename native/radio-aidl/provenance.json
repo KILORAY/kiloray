@@ -1,0 +1,682 @@
+{
+  "commit": "5688f7eb1e117ed26e642a695de300b7683acb87",
+  "interface_version": 4,
+  "packages": [
+    "android.hardware.radio",
+    "android.hardware.radio.config",
+    "android.hardware.radio.data",
+    "android.hardware.radio.modem",
+    "android.hardware.radio.network",
+    "android.hardware.radio.sim"
+  ],
+  "files": [
+    {
+      "path": "hashes/android.hardware.radio.config",
+      "sha256": "efc7f4b7fc8d11d4f606e1b4453f6daed69706cdde8e820293eab5bc37cc5b7d"
+    },
+    {
+      "path": "android/hardware/radio/config/IRadioConfig.aidl",
+      "sha256": "09141ee447313ffa9f108ca7aab168ea19cee8873be4d61e7be29b23318f4985"
+    },
+    {
+      "path": "android/hardware/radio/config/IRadioConfigIndication.aidl",
+      "sha256": "c9d201f79c40c88f7baa5592f6213a1377424722440b8731202f9ae7b555c30c"
+    },
+    {
+      "path": "android/hardware/radio/config/IRadioConfigResponse.aidl",
+      "sha256": "de36eaa891c23c35abc93a6b194e0e26a4246c2f751198612a717608b1f8c0d9"
+    },
+    {
+      "path": "android/hardware/radio/config/MultipleEnabledProfilesMode.aidl",
+      "sha256": "7d5c0b3f84b1691def4e9eef46c3b6f1d37f2839736891e57694f45668bf1481"
+    },
+    {
+      "path": "android/hardware/radio/config/PhoneCapability.aidl",
+      "sha256": "cc7b99712b05f2af8255ec742d006155526336ec14715bb47a64135b96cc7909"
+    },
+    {
+      "path": "android/hardware/radio/config/SimPortInfo.aidl",
+      "sha256": "c37cfbf15283ec75c4d8cbba39d7e82a00601cfbe5d9a7b9ffacdcaf88a83a1b"
+    },
+    {
+      "path": "android/hardware/radio/config/SimSlotStatus.aidl",
+      "sha256": "57f42ee640a17cec96eccc6a63e974a5adf851d43e7cd014800f32cc2e90402c"
+    },
+    {
+      "path": "android/hardware/radio/config/SimType.aidl",
+      "sha256": "9dfe49327b002016de8eceb8519e4e193eb2d55a5bd3984308d4a7e907783b44"
+    },
+    {
+      "path": "android/hardware/radio/config/SimTypeInfo.aidl",
+      "sha256": "d5049d0d9e09777039da3ebfc1a1b0e01bd7b0e7d609bf14b3c887175098602d"
+    },
+    {
+      "path": "android/hardware/radio/config/SlotPortMapping.aidl",
+      "sha256": "323bec97984478cfe3b6eff46309cee072150f8ecf41a350f1e4bf3242dfc042"
+    },
+    {
+      "path": "hashes/android.hardware.radio.data",
+      "sha256": "545495dbd6aee980c0894a23db511f5057ace730d762ab6e52adc6aa49e80587"
+    },
+    {
+      "path": "android/hardware/radio/data/ApnAuthType.aidl",
+      "sha256": "d388759a5821f704c1a7889b8053c783af6e9d194ebdfb6fc3ea644e9e77a8a2"
+    },
+    {
+      "path": "android/hardware/radio/data/ApnTypes.aidl",
+      "sha256": "b8b7e76df64b069060071e27f774522294d80639e34e6f406b6d4ff8be3cf847"
+    },
+    {
+      "path": "android/hardware/radio/data/DataCallFailCause.aidl",
+      "sha256": "b01494ab9934d0d6149969fd5a609fc89334d1df7dee0b17f39fce6374358f98"
+    },
+    {
+      "path": "android/hardware/radio/data/DataProfileInfo.aidl",
+      "sha256": "83b4a7fd16e31e37706c7717b7d769e5032da36c144e447a24052678b0092b2f"
+    },
+    {
+      "path": "android/hardware/radio/data/DataRequestReason.aidl",
+      "sha256": "b1f1d20eac5a3d87c4256bd1d32d79c3fd050aca70bc7caac454ac860e079bb7"
+    },
+    {
+      "path": "android/hardware/radio/data/DataThrottlingAction.aidl",
+      "sha256": "05c10cf45c5e26f6eec4d5ffa7c7bfbf8356d09bcaa34d3f28e3661bfbc39d4b"
+    },
+    {
+      "path": "android/hardware/radio/data/EpsQos.aidl",
+      "sha256": "cda4326f5891880fc5207083d9961bf1f2b9edf3c3ce8a6d6cdeaf23dbbc3bc5"
+    },
+    {
+      "path": "android/hardware/radio/data/IRadioData.aidl",
+      "sha256": "267fdffc72fbf710f447a4178eeeae5e0c3e6003c4dcb9743a2dd75b9063d432"
+    },
+    {
+      "path": "android/hardware/radio/data/IRadioDataIndication.aidl",
+      "sha256": "bcd95a4f698dfd867491670c1f06ac9c15d1d302ce036845f2b6c8860fe220e6"
+    },
+    {
+      "path": "android/hardware/radio/data/IRadioDataResponse.aidl",
+      "sha256": "43b02f2705038851de201393eb831d213ab035364966534fe06ebf460dd91f20"
+    },
+    {
+      "path": "android/hardware/radio/data/KeepaliveRequest.aidl",
+      "sha256": "e03dfe1e5d4e809c02958bdd78aedb9629e30c7fff28532efb282896110154b4"
+    },
+    {
+      "path": "android/hardware/radio/data/KeepaliveStatus.aidl",
+      "sha256": "6b81eb59b7a33562bb47e34224709f20d3b5d66b2ee39b3fdc1011881faef9d6"
+    },
+    {
+      "path": "android/hardware/radio/data/LinkAddress.aidl",
+      "sha256": "b697a4fd5f5bfca2051d37f23f0b7b189ddf74f1f7974164be73127d562fd2a7"
+    },
+    {
+      "path": "android/hardware/radio/data/NrQos.aidl",
+      "sha256": "92f6a969a5e0c54891de177d6fb226c307c1e6b46a36d1a72542ec14de934699"
+    },
+    {
+      "path": "android/hardware/radio/data/OsAppId.aidl",
+      "sha256": "3212f20cb7900bb46f06e444eb353c1be16501b95e0931467579d7301ca7e5e0"
+    },
+    {
+      "path": "android/hardware/radio/data/PcoDataInfo.aidl",
+      "sha256": "895e1ce26b07c598939a4142c012b03a3b39cf643c1dbea47c3e4088a2707502"
+    },
+    {
+      "path": "android/hardware/radio/data/PdpProtocolType.aidl",
+      "sha256": "2ecca11a68ab3b8843429c5d871954853b1b7183c9da02cd8c0e980b5a86a34d"
+    },
+    {
+      "path": "android/hardware/radio/data/PortRange.aidl",
+      "sha256": "19842b17078f06d616fd9ae563218c3e0bb8a78dd6f80a094400b3af2f58c2f6"
+    },
+    {
+      "path": "android/hardware/radio/data/Qos.aidl",
+      "sha256": "45951fd9abe97eb176c48e1227b0763e887dd32e783b068a1fc3d3fe6bb5195f"
+    },
+    {
+      "path": "android/hardware/radio/data/QosBandwidth.aidl",
+      "sha256": "c596394d2fa1d4c9e042dbacb17e5f0c4528d75d87531fd7e2115bc3cda44c4a"
+    },
+    {
+      "path": "android/hardware/radio/data/QosFilter.aidl",
+      "sha256": "fe723430770fccda925f1719de31f11561c1c7d57012402928af1e27251bb75f"
+    },
+    {
+      "path": "android/hardware/radio/data/QosFilterIpsecSpi.aidl",
+      "sha256": "5183afb23482332bcaa1f23b3972022fc3a066f3c1cc787b2208ba14ffeef3bf"
+    },
+    {
+      "path": "android/hardware/radio/data/QosFilterIpv6FlowLabel.aidl",
+      "sha256": "30887bb91ad8050a18ae3360d0a114498a510379f1e01723293ab0953c5bea52"
+    },
+    {
+      "path": "android/hardware/radio/data/QosFilterTypeOfService.aidl",
+      "sha256": "6d69bc461b73cbcfc3a54a5b75daffa47947a624cfcd81457c7c352c2ab7e1a2"
+    },
+    {
+      "path": "android/hardware/radio/data/QosSession.aidl",
+      "sha256": "e28b7044a904209e52c18ec2bd3fa32aa97276cb3e14b00ae0bda1b3e52bac82"
+    },
+    {
+      "path": "android/hardware/radio/data/RouteSelectionDescriptor.aidl",
+      "sha256": "abf264295a972d42bbc9024a9805d0e3e17dcf60db49e2a95c43dde503abd574"
+    },
+    {
+      "path": "android/hardware/radio/data/SetupDataCallResult.aidl",
+      "sha256": "ad7ac6a1fa12ad86a7e923aae39987e7080d7a9ca78431f1fe2369d42b2997db"
+    },
+    {
+      "path": "android/hardware/radio/data/SliceInfo.aidl",
+      "sha256": "dfc7f1c0084e66bbdef20a02fe9d9979d69ae2d458c39dec41a93859e05a6f9a"
+    },
+    {
+      "path": "android/hardware/radio/data/SlicingConfig.aidl",
+      "sha256": "a7f520f8100cee96255bceb3097898a5c1b860d4240022eda3095a2f53903fcc"
+    },
+    {
+      "path": "android/hardware/radio/data/TrafficDescriptor.aidl",
+      "sha256": "94c99e2a2423201361984a9df9a26c41175012398cb7a292cf91a0bb2fd12dd4"
+    },
+    {
+      "path": "android/hardware/radio/data/UrspRule.aidl",
+      "sha256": "fd00f3c328aee6bf0626eb1de265843aee18682a14fbb16751589de52652ea68"
+    },
+    {
+      "path": "hashes/android.hardware.radio.modem",
+      "sha256": "60184145dcbb85ada44358534fa61762f4459cb7329f920d643d778d68d3379b"
+    },
+    {
+      "path": "android/hardware/radio/modem/ActivityStatsInfo.aidl",
+      "sha256": "5dd4c151fce94480479401092ab6d39501c1eec377b55dc6859e54e868c0381a"
+    },
+    {
+      "path": "android/hardware/radio/modem/ActivityStatsTechSpecificInfo.aidl",
+      "sha256": "a25ef7dafad6276d0c3201d36cd1585ab2ed90ae72aa17e1b43bf60267a890a6"
+    },
+    {
+      "path": "android/hardware/radio/modem/DeviceStateType.aidl",
+      "sha256": "00b69154be86c64bb08915dfc2c9a64880ae60d46beb4ae6d8f8560dfa151df6"
+    },
+    {
+      "path": "android/hardware/radio/modem/HardwareConfig.aidl",
+      "sha256": "804f541a33c9139dee2f7ee3b1f3f6ceb3b0e6653df8cb849afe90141baff5c5"
+    },
+    {
+      "path": "android/hardware/radio/modem/HardwareConfigModem.aidl",
+      "sha256": "04cf04c96133813643f0f7b194651ab06a10438675ecf65e9c5e3923e385991b"
+    },
+    {
+      "path": "android/hardware/radio/modem/HardwareConfigSim.aidl",
+      "sha256": "d03a9e7280cc0b349263164a5e5641820c7cbe012bb40350004ff2fffc96232b"
+    },
+    {
+      "path": "android/hardware/radio/modem/IRadioModem.aidl",
+      "sha256": "eb2e6340d334be243bf7d0f0ff58f44e742140f5015b172321d60a965bfd2da5"
+    },
+    {
+      "path": "android/hardware/radio/modem/IRadioModemIndication.aidl",
+      "sha256": "d910f53ea92b2823eddd1caebbefeae38be0b87e14f983a522fb3d2995f4e494"
+    },
+    {
+      "path": "android/hardware/radio/modem/IRadioModemResponse.aidl",
+      "sha256": "fe8498ad81096ef316759aa3a57c3f188123e4b86dce2cc65ac6046d4d52ac63"
+    },
+    {
+      "path": "android/hardware/radio/modem/ImeiInfo.aidl",
+      "sha256": "59e693f4a78c0a79b28c2fa615c3fbbc4d9060bcffdf20736bf096fa856ad36a"
+    },
+    {
+      "path": "android/hardware/radio/modem/NvItem.aidl",
+      "sha256": "55fce48f1461d79e5f94ffcf089b76ce0d969a2dda562682507ee63aa9a1954e"
+    },
+    {
+      "path": "android/hardware/radio/modem/NvWriteItem.aidl",
+      "sha256": "62a9c650f1264919a8cc81bc98a813dc82588dd83f23b1345a63fbbda15980f4"
+    },
+    {
+      "path": "android/hardware/radio/modem/RadioCapability.aidl",
+      "sha256": "e626504b18a12ea1220818ae62a7c684cd6c7423a557e9f285c0ff53e841e8b3"
+    },
+    {
+      "path": "android/hardware/radio/modem/RadioState.aidl",
+      "sha256": "e6bcc36354ef0fb9f2b5af272d371b561505df22e7a4d8eeae1adb82beceb188"
+    },
+    {
+      "path": "android/hardware/radio/modem/ResetNvType.aidl",
+      "sha256": "c19a54b74d83da6db60adbbfd542db24b10185dbc1fe0724321861677e4e789c"
+    },
+    {
+      "path": "hashes/android.hardware.radio.network",
+      "sha256": "be939cebb77e10e690a8f4d67e5d9d160fc6350eb6c50083f4b0cfad64b47fda"
+    },
+    {
+      "path": "android/hardware/radio/network/AccessTechnologySpecificInfo.aidl",
+      "sha256": "b18f6a87df564c60182d4f4b1c4869b6f7c284d950a06880c271168af238fc70"
+    },
+    {
+      "path": "android/hardware/radio/network/BarringInfo.aidl",
+      "sha256": "be26b7925bbb3c133309bf3fb91c486a2962659a885ae0f8e169055dfeb62da7"
+    },
+    {
+      "path": "android/hardware/radio/network/BarringTypeSpecificInfo.aidl",
+      "sha256": "eee6dd231d77ecad5d6e1e70a86893882ac19d7584a2cd0a55362d31cbab1d31"
+    },
+    {
+      "path": "android/hardware/radio/network/Cdma2000RegistrationInfo.aidl",
+      "sha256": "36065229cd4c95da60b3e3e7ca964d6912de03fe1acb43f320b559f1da13a167"
+    },
+    {
+      "path": "android/hardware/radio/network/CdmaRoamingType.aidl",
+      "sha256": "af097c9ae04467810ceae05833b38504a8d620c654c7550cbae09499a5ea020b"
+    },
+    {
+      "path": "android/hardware/radio/network/CdmaSignalStrength.aidl",
+      "sha256": "da5ec73d66263d236fe0d8f4002b3931b190c832f06a6c7ed2c5f62446229d18"
+    },
+    {
+      "path": "android/hardware/radio/network/CellConnectionStatus.aidl",
+      "sha256": "c55f8d4a355f6ee85d82c8695ff5276a5843f22a6bc82462f7031db1212381a5"
+    },
+    {
+      "path": "android/hardware/radio/network/CellIdentity.aidl",
+      "sha256": "c4774675eb1c555d1d8c4496b09a275a03560dfd61a42c52886b6ceb8fb50fe7"
+    },
+    {
+      "path": "android/hardware/radio/network/CellIdentityCdma.aidl",
+      "sha256": "7202cd03b96ba0c5067bf79a81ef4f3e55551d431c82f7ffeedccfd22637ed96"
+    },
+    {
+      "path": "android/hardware/radio/network/CellIdentityGsm.aidl",
+      "sha256": "b64a2a4c7acf27dae21117e057e6fe41a0fc46500352b158dc4e5aadb918f394"
+    },
+    {
+      "path": "android/hardware/radio/network/CellIdentityLte.aidl",
+      "sha256": "0545ce5a8b3763e2543e52bc881822f3f909d89b64494b64791bb50da5c36b71"
+    },
+    {
+      "path": "android/hardware/radio/network/CellIdentityNr.aidl",
+      "sha256": "d351e3682cb4b2882177e843385f2b67a833ddbce7c3fb88213a4b169dd7ebae"
+    },
+    {
+      "path": "android/hardware/radio/network/CellIdentityTdscdma.aidl",
+      "sha256": "62c2c0316420d3b56957058301b2918220dc93b802281f22aae86420eb1275f4"
+    },
+    {
+      "path": "android/hardware/radio/network/CellIdentityWcdma.aidl",
+      "sha256": "fbcdee46e3b3282c2045c02a7ef7cee22b412274abe4efe818c908ad6218ba3d"
+    },
+    {
+      "path": "android/hardware/radio/network/CellInfo.aidl",
+      "sha256": "f2466f0e7ac0542e7119e6de769fc840c46e90295473d112b38ee363082fdf52"
+    },
+    {
+      "path": "android/hardware/radio/network/CellInfoCdma.aidl",
+      "sha256": "dcdc8bde134e4e559d460e23f2722065bdcd5a2f408329783337f7df85f62bd4"
+    },
+    {
+      "path": "android/hardware/radio/network/CellInfoGsm.aidl",
+      "sha256": "b9f072a80494c251e8f87db138b59f027d24ee4ba07c06a4674f8626a480f8b8"
+    },
+    {
+      "path": "android/hardware/radio/network/CellInfoLte.aidl",
+      "sha256": "30c98164c20b18b2aa6463684ff578c31a0dea918f714826eaae2600b2d9f761"
+    },
+    {
+      "path": "android/hardware/radio/network/CellInfoNr.aidl",
+      "sha256": "a7e6f78612a9aad79db20179cf03c5ce59bd4ccfd9c28980b1405983e94ea23c"
+    },
+    {
+      "path": "android/hardware/radio/network/CellInfoRatSpecificInfo.aidl",
+      "sha256": "237231dc13cd315725b4cffb190cbf43f28a30408b89278a1f55c5569c8c0240"
+    },
+    {
+      "path": "android/hardware/radio/network/CellInfoTdscdma.aidl",
+      "sha256": "1d8b26a418b23f8711987479ea173f35594013d7682746d4cba14bd954e09f38"
+    },
+    {
+      "path": "android/hardware/radio/network/CellInfoWcdma.aidl",
+      "sha256": "89e756881d6529c111c74faf1a2fe922dc181ccaeaf4b8598afd0fcf73a0de7b"
+    },
+    {
+      "path": "android/hardware/radio/network/CellularIdentifier.aidl",
+      "sha256": "6ea73d3a39f2990f80c3090df2c7b68c5438c7ec79b580ac14bc0d4e4d6cb762"
+    },
+    {
+      "path": "android/hardware/radio/network/CellularIdentifierDisclosure.aidl",
+      "sha256": "cf3dc4009bc7af90a1bfabed4c606e36b0ab912dfbd4f1a3aae9823dfe1b9e36"
+    },
+    {
+      "path": "android/hardware/radio/network/ClosedSubscriberGroupInfo.aidl",
+      "sha256": "5a97f037c24c7f457528dd4d0ba07c8792c9c241a4290fa8c0699e18fb3cc9d8"
+    },
+    {
+      "path": "android/hardware/radio/network/ConnectionEvent.aidl",
+      "sha256": "efc7a648c7ade5e1a5126ec23a281ca9014fd6dcb049646cec0b437548f2ff4e"
+    },
+    {
+      "path": "android/hardware/radio/network/Domain.aidl",
+      "sha256": "4f2a6bcb569946f375046d4e5c5b4aacc6968c2391fb9c2337f7c79316555af3"
+    },
+    {
+      "path": "android/hardware/radio/network/EmergencyMode.aidl",
+      "sha256": "59e6877696efdb6cd8857b11219b081409ec3021e1840e8d28b3388fe6b5c6df"
+    },
+    {
+      "path": "android/hardware/radio/network/EmergencyNetworkScanTrigger.aidl",
+      "sha256": "c3ee318edcb9b85dac7175d2657a59e8385e15dee0ba502dc46da7bb4ec91fef"
+    },
+    {
+      "path": "android/hardware/radio/network/EmergencyRegResult.aidl",
+      "sha256": "ed9d3cd7c4a27dfa200be1a70e759a9a836d587db40b1cced6833d4a20c1bb27"
+    },
+    {
+      "path": "android/hardware/radio/network/EmergencyScanType.aidl",
+      "sha256": "5183a45951f6a2b0f61811a8d2e4c3db23a6740e9a86ef7977970e22207d4c42"
+    },
+    {
+      "path": "android/hardware/radio/network/EutranBands.aidl",
+      "sha256": "f33d9cf8d94b5b57474aeccd642050d21f7cee164b4447e621e42e87cd8cce7b"
+    },
+    {
+      "path": "android/hardware/radio/network/EutranRegistrationInfo.aidl",
+      "sha256": "929579d7c1d41280ece5fcba252e2342ee9f5a56aad97f2bac583c2ed008dabb"
+    },
+    {
+      "path": "android/hardware/radio/network/EvdoSignalStrength.aidl",
+      "sha256": "16cb403cbdcee04f08060e5c104f74feb8d3c2a0e7f0de77fd43fb0d0406f584"
+    },
+    {
+      "path": "android/hardware/radio/network/GeranBands.aidl",
+      "sha256": "28684ba5d8e49cd7d407888357393d53c90b66296a1351ecf49bf872ff235872"
+    },
+    {
+      "path": "android/hardware/radio/network/GsmSignalStrength.aidl",
+      "sha256": "4653f9af4f4ae938ead3d0b9178f825cc289c363d592f0cd801a2a050eb56694"
+    },
+    {
+      "path": "android/hardware/radio/network/IRadioNetwork.aidl",
+      "sha256": "ba98565c1a978c402dbada196fbe4a3d2bb9af59fd25ebf769d708180992a465"
+    },
+    {
+      "path": "android/hardware/radio/network/IRadioNetworkIndication.aidl",
+      "sha256": "6abd17752a98508be50771abd54456f7337546e6f1f6639b4b4e298d83fa083c"
+    },
+    {
+      "path": "android/hardware/radio/network/IRadioNetworkResponse.aidl",
+      "sha256": "acd1c1d55722229ed62f947f91150d3fb4fed1414a4b35569e81342c8fc21d82"
+    },
+    {
+      "path": "android/hardware/radio/network/IndicationFilter.aidl",
+      "sha256": "7d993b69291eaa352df4d79ae84d6d30e50901735f471628b94a0d3ccfa1785f"
+    },
+    {
+      "path": "android/hardware/radio/network/LceDataInfo.aidl",
+      "sha256": "e0a498287a744cce898da7a5b96c4a6e192c7c25aadc88fef37bb5765e774151"
+    },
+    {
+      "path": "android/hardware/radio/network/LinkCapacityEstimate.aidl",
+      "sha256": "26478769bcf32d7ac73a3f0ffdca94c75129cfdffb6f9708ea1be805baaf3e50"
+    },
+    {
+      "path": "android/hardware/radio/network/LteSignalStrength.aidl",
+      "sha256": "f1351f21d622e90d8febba1cf90e47a9c97be47396e7619c8a4deb346be6424e"
+    },
+    {
+      "path": "android/hardware/radio/network/LteVopsInfo.aidl",
+      "sha256": "d30e5b22dd9a0f2077a1c0ae1f9f512737a715fa751401e4612bc2b3bdfdb4a0"
+    },
+    {
+      "path": "android/hardware/radio/network/NasProtocolMessage.aidl",
+      "sha256": "0d78dda419db66b1ddec640f584d3c531d48c9a2b517a55ee7a232deb4c175d7"
+    },
+    {
+      "path": "android/hardware/radio/network/NetworkScanRequest.aidl",
+      "sha256": "d0a49a530b47aaa19f18b79d1e59f2552ed2cd89600c8dba90a51f5a93ae84f9"
+    },
+    {
+      "path": "android/hardware/radio/network/NetworkScanResult.aidl",
+      "sha256": "175c1a6954c835995b6775f600ce5d468c9ae2f907dd28a0acb11e5b2e61ea1f"
+    },
+    {
+      "path": "android/hardware/radio/network/NgranBands.aidl",
+      "sha256": "7a3be3a6ff1060381cd19b9639a8e09662268e3a633c712187831c57f1878c6d"
+    },
+    {
+      "path": "android/hardware/radio/network/NrDualConnectivityState.aidl",
+      "sha256": "f6ec78f9cbeed0a39e3e96b227760f29e7d138b56da98eab124693f01238ef23"
+    },
+    {
+      "path": "android/hardware/radio/network/NrIndicators.aidl",
+      "sha256": "0a94a08d005334fdeb5fabb36436518cc464229592c1f0c68423bd157ea4612b"
+    },
+    {
+      "path": "android/hardware/radio/network/NrSignalStrength.aidl",
+      "sha256": "749ca10d4f6d853410fa13f422fec92960af3124450575ab95a6912fd56d275c"
+    },
+    {
+      "path": "android/hardware/radio/network/NrVopsInfo.aidl",
+      "sha256": "dd637178b315760ff3665d2738786c1aee5c73b392e4830778f32f954d4bbf67"
+    },
+    {
+      "path": "android/hardware/radio/network/OperatorInfo.aidl",
+      "sha256": "e6f74ef7cc5b31434bec06cf82535a7cf83bb82c127387b66aa5e7691640014e"
+    },
+    {
+      "path": "android/hardware/radio/network/PhoneRestrictedState.aidl",
+      "sha256": "35c44b57d061492cbd60e53098b3a87b29d5ff33bd34b732686e2bb1b66d28dc"
+    },
+    {
+      "path": "android/hardware/radio/network/PhysicalChannelConfig.aidl",
+      "sha256": "e40219dae3a76457bc36996411429bbe9af87365f1b2715f286989f9e41a17bb"
+    },
+    {
+      "path": "android/hardware/radio/network/PhysicalChannelConfigBand.aidl",
+      "sha256": "6abd0d10ddfd87b3dbd461a8b9993fbf35b82f33126842e83632017714b59eea"
+    },
+    {
+      "path": "android/hardware/radio/network/RadioAccessSpecifier.aidl",
+      "sha256": "ae12ffc4f50ec7e55592004f187108c26ddff8b6c21c9bf7d67fae14aa09bdc7"
+    },
+    {
+      "path": "android/hardware/radio/network/RadioAccessSpecifierBands.aidl",
+      "sha256": "91a7df337488a04bbf9285b089ff31006092ae54392873187b12cd0713a6c27d"
+    },
+    {
+      "path": "android/hardware/radio/network/RadioBandMode.aidl",
+      "sha256": "bebeebc8c8b1de7f01161926c225333c50895644725a15fa0e899642c824f1bf"
+    },
+    {
+      "path": "android/hardware/radio/network/RegState.aidl",
+      "sha256": "bf7b05da56dfc38c58111a0cd94c519616367c0133c346df35110b8c17e2bfe1"
+    },
+    {
+      "path": "android/hardware/radio/network/RegStateResult.aidl",
+      "sha256": "54c87f83dfef032815d5aeeb6784212416443347892e73c19546a87fabf2e84e"
+    },
+    {
+      "path": "android/hardware/radio/network/RegistrationFailCause.aidl",
+      "sha256": "0167981a0cc3bf270d067bac7729ef0696758180e6540b5eeb1d142eb7bd0087"
+    },
+    {
+      "path": "android/hardware/radio/network/SecurityAlgorithm.aidl",
+      "sha256": "51d9bb0db15f80c8223c0e85b8338b7fdfe002744852cd6ec714956f5f2bfac8"
+    },
+    {
+      "path": "android/hardware/radio/network/SecurityAlgorithmUpdate.aidl",
+      "sha256": "ecace9398e3eea0a3282fdc666f186ea0ffcb4df77a1b9ca56552cbb9939a8f5"
+    },
+    {
+      "path": "android/hardware/radio/network/SignalStrength.aidl",
+      "sha256": "d90195f397cf8e6701c388e5f8b73385495cab17f18a66c6152ff8d8031dd8d0"
+    },
+    {
+      "path": "android/hardware/radio/network/SignalThresholdInfo.aidl",
+      "sha256": "69929d7d142e7cc5576430f4d329935f776ddee328f6715344d116d383a1bfe9"
+    },
+    {
+      "path": "android/hardware/radio/network/SuppSvcNotification.aidl",
+      "sha256": "d3746e51cafb394640eae4fd0dc993675603a5cc407b22a9ab528ddf0e5b7d10"
+    },
+    {
+      "path": "android/hardware/radio/network/TdscdmaSignalStrength.aidl",
+      "sha256": "80147fbf16850577eeb245b7a9d98ef2efaba44440c985cb96f5d7da72a56a35"
+    },
+    {
+      "path": "android/hardware/radio/network/UsageSetting.aidl",
+      "sha256": "8eb1d122ca6c10a57716381a38b32060b7d1b49d877da91af45f8a203f694b56"
+    },
+    {
+      "path": "android/hardware/radio/network/UtranBands.aidl",
+      "sha256": "d9103aaf585061379f2b2900c8dd487f76955da8e9b7891c7cb44927cb382e31"
+    },
+    {
+      "path": "android/hardware/radio/network/WcdmaSignalStrength.aidl",
+      "sha256": "b05acb4ea93b0397929511d22f56732b243db0d849710b0e0dcdebd71f277aae"
+    },
+    {
+      "path": "hashes/android.hardware.radio.sim",
+      "sha256": "9e5de1c68f8bff617b7da6fcc0e5d2c6f4bcfad8f32ffba09a7ea1c2fe5716c7"
+    },
+    {
+      "path": "android/hardware/radio/sim/AppStatus.aidl",
+      "sha256": "9ac1058c3ac44074ceaeb0be8b1584eee082e8e01e09a1b0cb0bcca935781251"
+    },
+    {
+      "path": "android/hardware/radio/sim/CardPowerState.aidl",
+      "sha256": "6dffe496df5b1bc20367fdff16b9838946ab58d1a0ba95398a7146a2cafca48d"
+    },
+    {
+      "path": "android/hardware/radio/sim/CardStatus.aidl",
+      "sha256": "5b7b4763f6fa8b12416e7ae3936e89ca982417b1bbb165bea2bd5490a6584946"
+    },
+    {
+      "path": "android/hardware/radio/sim/Carrier.aidl",
+      "sha256": "bb1f593f287bf7398da4b2f17658882cb6e734141d838e196e9bc10e8df61a5a"
+    },
+    {
+      "path": "android/hardware/radio/sim/CarrierInfo.aidl",
+      "sha256": "f87bbbf9f9397263cef8ae380fe767c7d856b4e59c3e9b39dadbb58d58147987"
+    },
+    {
+      "path": "android/hardware/radio/sim/CarrierRestrictions.aidl",
+      "sha256": "15e9f2f076f0096db496028ee466db8c8780896bd68fd80df0cd4feab2716802"
+    },
+    {
+      "path": "android/hardware/radio/sim/CdmaSubscriptionSource.aidl",
+      "sha256": "a2986a1ef63789ce6f2047c5c7bde25a79830cc813a4e6dcdf82a9f4be7d8fbf"
+    },
+    {
+      "path": "android/hardware/radio/sim/IRadioSim.aidl",
+      "sha256": "c0b3ea406e6b0fb5dd4a41b9fb5282e1214dec3e5163af45805842977747b780"
+    },
+    {
+      "path": "android/hardware/radio/sim/IRadioSimIndication.aidl",
+      "sha256": "e316921d60fd9a17fca50913b3975a142c12dc5fc029ed613f16d2722146865b"
+    },
+    {
+      "path": "android/hardware/radio/sim/IRadioSimResponse.aidl",
+      "sha256": "49ecad39fea360777a0a5b76734678bacb4dc69c13149b9b784e7590001bbd6b"
+    },
+    {
+      "path": "android/hardware/radio/sim/IccIo.aidl",
+      "sha256": "c0663512ec6b1050dfc00cd6e259af86459fc3287fcecb84f208f76cb4623166"
+    },
+    {
+      "path": "android/hardware/radio/sim/IccIoResult.aidl",
+      "sha256": "f39fbe158c1f7c24c4171a260349e77f50b59dceef258064a7872401db240ae4"
+    },
+    {
+      "path": "android/hardware/radio/sim/ImsiEncryptionInfo.aidl",
+      "sha256": "4ce9e0575f18221b1d349caa88a94015f1419928f702361a3e7a289ffdca2611"
+    },
+    {
+      "path": "android/hardware/radio/sim/PbReceivedStatus.aidl",
+      "sha256": "787119199368907bcae9e7e129ee6ae53dd7f75676a8534c494e7bfce0d7b903"
+    },
+    {
+      "path": "android/hardware/radio/sim/PersoSubstate.aidl",
+      "sha256": "078d8bba20effa68b7130a1cd17667b87ca7a8bed14f296e04bcde6f55a092a9"
+    },
+    {
+      "path": "android/hardware/radio/sim/PhonebookCapacity.aidl",
+      "sha256": "36c76da1324e3cefc353a36c230ad174dec6786eafa2dde03f305cfe390f0073"
+    },
+    {
+      "path": "android/hardware/radio/sim/PhonebookRecordInfo.aidl",
+      "sha256": "1d263d4415720cc18288345e3456d5456fd748f3838aae2569de5970aa0b2979"
+    },
+    {
+      "path": "android/hardware/radio/sim/PinState.aidl",
+      "sha256": "0edec36e3f7e494e98677bfa2d4357be3d8e8831673d5e3cec92143fa96d8962"
+    },
+    {
+      "path": "android/hardware/radio/sim/Plmn.aidl",
+      "sha256": "abbc9668d19cb50738205f69043181fd1972e47f784e9aa7be3b657704b5139a"
+    },
+    {
+      "path": "android/hardware/radio/sim/SelectUiccSub.aidl",
+      "sha256": "5b30add9fdb0ceb7e744f3a889901b4d6c80bcf30883d14f9370011dcde40fc1"
+    },
+    {
+      "path": "android/hardware/radio/sim/SessionInfo.aidl",
+      "sha256": "edf113e78019fc5aa8ceb48e30e03bde78787ddb6cdfcef28912dd3fe0dd2f80"
+    },
+    {
+      "path": "android/hardware/radio/sim/SimApdu.aidl",
+      "sha256": "92717881c4500e4f8b9a81f605efd20fef59f202e2a30d695a3b6a69eba1e222"
+    },
+    {
+      "path": "android/hardware/radio/sim/SimLockMultiSimPolicy.aidl",
+      "sha256": "c35a9a09e5b6d97e8f3b3fadb5a5d83ea147a16807d1cdbe019f5323100c9002"
+    },
+    {
+      "path": "android/hardware/radio/sim/SimRefreshResult.aidl",
+      "sha256": "5d17168b8ea2c2e009bc7f1e7960f06b71fe1526ff266a9616d7607997eb502f"
+    },
+    {
+      "path": "hashes/android.hardware.radio",
+      "sha256": "7a4ba364d16bcf77891d1e5b6230a1de619780761916e1442cad91096487f498"
+    },
+    {
+      "path": "android/hardware/radio/AccessNetwork.aidl",
+      "sha256": "329f57dd2573632098f93d4107e40fbb5e1414c1ca3c7e8a0ce9be1ea1e8731a"
+    },
+    {
+      "path": "android/hardware/radio/RadioAccessFamily.aidl",
+      "sha256": "f983b23c826585c2e57dd5af9a2c067345ab87f560365eef5be84d821d0a1062"
+    },
+    {
+      "path": "android/hardware/radio/RadioConst.aidl",
+      "sha256": "2a9031b9788ebc5f06ed645a33630ce045208e552ea2024c961bda2af361c2a1"
+    },
+    {
+      "path": "android/hardware/radio/RadioError.aidl",
+      "sha256": "c270a7493e24a9abc1adb8af3eaf97fd9e099fa716e8188ac589c29bff20da71"
+    },
+    {
+      "path": "android/hardware/radio/RadioIndicationType.aidl",
+      "sha256": "f299dc43c5f4997212765fe1bf9bc60e9b28fa26f2718b03affa279224ff9f5b"
+    },
+    {
+      "path": "android/hardware/radio/RadioResponseInfo.aidl",
+      "sha256": "f175339079f125d4cf237af9e59b1b240f9e61d7a60febdf256226df0a6c9344"
+    },
+    {
+      "path": "android/hardware/radio/RadioResponseInfoModem.aidl",
+      "sha256": "370533d0f6ae3596178e38780de337a37f4f2c28d35778a9d45c55ecc011f307"
+    },
+    {
+      "path": "android/hardware/radio/RadioResponseType.aidl",
+      "sha256": "90ed071d9035b93e3fe240f03376774d310372c4813dec7a5080e7a1a24db567"
+    },
+    {
+      "path": "android/hardware/radio/RadioTechnology.aidl",
+      "sha256": "87284ae5bc4556c70291d177132ea7513fed00667dbe10c15b59f18bbeb340cb"
+    },
+    {
+      "path": "android/hardware/radio/RadioTechnologyFamily.aidl",
+      "sha256": "da0bb5f530ff4627719f46215ff453044357f20b4563e83178fe0f5ee6d603ea"
+    }
+  ]
+}

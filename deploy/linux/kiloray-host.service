@@ -1,0 +1,28 @@
+[Unit]
+Description=KILORAY host API and display manager
+Wants=kiloray-control.service
+After=kiloray-control.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/kiloray/current
+Environment=HOME=/var/lib/kiloray
+Environment=TMPDIR=/var/lib/kiloray/tmp
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -Bu host_services.py --upstream http://127.0.0.1:18194
+Restart=always
+RestartSec=4
+KillMode=mixed
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/kiloray
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+
+[Install]
+WantedBy=multi-user.target

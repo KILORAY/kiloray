@@ -1,0 +1,86 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { EventEmitter } = require('node:events')
+const { readFileSync } = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const main = path.resolve(__dirname, '../electron/main.cjs')
+
+// No Electron process, saved hosts, credentials or services are touched.
+function launch({ primary = true, enroll = false } = {}) {
+  const windows = [], errors = [], handlers = new Map()
+  const ipcMain = Object.assign(new EventEmitter(), { handle: (name, fn) => handlers.set(name, fn) })
+  const app = Object.assign(new EventEmitter(), {
+    isPackaged: false, getPath: () => '/fixture', setName() {}, setPath() {},
+    requestSingleInstanceLock: () => primary, exit(code) { this.exitCode = code },
+    whenReady: () => Promise.resolve(), getVersion: () => '1', setAboutPanelOptions() {}
+  })
+  let finish
+  const restored = new Promise(resolve => { finish = resolve })
+  class Window extends EventEmitter {
+    constructor() {
+      super()
+      this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} })
+      this.focuses = 0
+      windows.push(this)
+    }
+    isDestroyed() { return !!this.destroyed }
+    isMinimized() { return !!this.minimized }
+    restore() { this.minimized = false }
+    show() {}
+    focus() { this.focuses++ }
+    loadURL(url) { this.url = url }
+  }
+  const modules = {
+    electron: { app, BrowserWindow: Window, ipcMain, nativeTheme: new EventEmitter(), screen: new EventEmitter(),
+      Menu: { setApplicationMenu() {}, buildFromTemplate() {} } },
+    'node:fs': { existsSync: () => false },
+    './profile.cjs': { locateProfile: directory => ({ directory, file: '/fixture/kiloray-store.json' }) },
+    './remote-hosts.cjs': { registerRemoteHosts: () => ({ restore: () => restored }) },
+    './local-services.cjs': { registerLocalServices() {} },
+    './image-recipe.cjs': { registerImageRecipe() {} }
+  }
+  vm.runInNewContext(readFileSync(main, 'utf8'), {
+    __dirname: path.dirname(main), process: { argv: enroll ? ['--pair-stdin'] : [], platform: 'linux', env: {} },
+    console: { error: message => errors.push(message) },
+    require(name) { return modules[name] || (name.startsWith('node:') ? require(name) : {}) }
+  })
+  return { app, windows, finish, handlers, errors }
+}
+
+test('repeated launch, minimization and Dock activation share one initialized main window', async () => {
+  const { app, windows, finish, handlers } = launch()
+  await Promise.resolve()
+  await new Promise(resolve => setImmediate(resolve))
+  app.emit('second-instance')
+  assert.equal(windows.length, 0)
+  finish()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(windows.length, 1)
+  const win = windows[0]
+  assert.match(win.url, /#\/cloud$/)
+  win.minimized = true
+  app.emit('second-instance')
+  app.emit('activate')
+  assert.equal(win.minimized, false)
+  assert.equal(win.focuses, 3)
+  assert.equal(windows.length, 1)
+  assert.throws(() => handlers.get('store:set')({ sender: {} }, {}), /仅主窗口/)
+  win.destroyed = true
+  app.emit('activate')
+  win.emit('closed')
+  app.emit('second-instance')
+  assert.equal(windows.length, 2)
+  assert.equal(windows[1].focuses, 2)
+})
+
+test('a second process cannot open a window or silently accept a stdin pairing', async () => {
+  for (const enroll of [false, true]) {
+    const { app, windows, errors } = launch({ primary: false, enroll })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(app.exitCode, enroll ? 1 : 0)
+    assert.equal(errors.length, enroll ? 1 : 0)
+    assert.equal(windows.length, 0)
+  }
+})

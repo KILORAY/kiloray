@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Bash",
+      "PowerShell",
+      "Agent"
+    ]
+  }
+}
