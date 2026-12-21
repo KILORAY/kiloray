@@ -64,29 +64,21 @@
 
 ### 2. 在 Linux 上安裝
 
-請在目標主機的終端機執行下列其中一個指令。主機須具備 curl、Bash 和 sha256sum。線上安裝程式會下載套件，核對指定版本的 SHA-256 雜湊值後才開始安裝。首次安裝時，請選擇桌面版可連線的區域網路 IPv4 位址。升級時會保留原有的配對設定。
-
-**從 KILORAY 官網安裝**
-
-```sh
-s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
-```
-
-**也可改從 GitHub Releases 安裝**
+請在目標主機執行下列指令，從 GitHub Releases 取得安裝指令碼與安裝檔。核對指定版本的 SHA-256 後才會安裝。首次安裝時，請選擇桌面版可連線的區域網路 IPv4。升級會保留現有配對。
 
 ```sh
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-已用 root 登入時可省略 `sudo`。如只需檢查環境，請在指令末尾加上 `--check`。也可從[下載中心](https://o0o0o0o0o0o0.xyz/downloads)取得離線安裝檔。
+使用 root 登入時可省略 `sudo`。僅檢查環境時，在指令末尾加上 `--check`。手動安裝請從 GitHub 下載 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256)。
 
 <details>
 <summary>手動驗證與安裝</summary>
 
-在安裝檔所在的目錄執行下列指令，逐字比對輸出結果與下載中心列出的 SHA-256 雜湊值。自行建置的安裝檔可使用同一目錄下的 `.sha256` 檔案驗證。**若雜湊值不符，請立即停止安裝。**
+將安裝檔與校驗檔放在同一個目錄，執行下列指令。確認校驗成功後再繼續。
 
 ```sh
-sha256sum kiloray-linux.run
+sha256sum -c kiloray-linux.run.sha256
 ```
 
 確認相符後，啟動安裝程式。首次安裝時，依提示輸入桌面版能連線的主機位址。若要讓桌面版自動探索主機，請填入主機網路介面的區域網路 IPv4 位址。留白時僅允許從主機本機存取。
@@ -172,7 +164,7 @@ Linux 安裝檔與校驗檔會輸出至 `desktop/artifacts/linux/`。在 macOS �
 
 ```sh
 python3 -B -m unittest discover
-python3 -B -m unittest deploy.linux.test_installer deploy.linux.test_plugin_cli
+python3 -B -m unittest deploy.linux.test_bootstrap deploy.linux.test_installer deploy.linux.test_plugin_cli
 node --test tests/test_*.cjs plugin-sdk/test_sdk.cjs desktop/scripts/*.test.cjs
 npm --prefix desktop run typecheck
 ```

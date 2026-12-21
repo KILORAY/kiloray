@@ -16,13 +16,7 @@
 
 ## 在线安装或升级
 
-登录目标 Linux 服务器，使用官网安装入口。安装器会校验 Linux 包的 SHA-256。需要 curl、Bash 和 sha256sum。
-
-```sh
-s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
-```
-
-也可以使用可公开访问的 GitHub Release。
+安装脚本和 Linux 安装包均从 GitHub Releases 下载。需要 curl、Bash 和 sha256sum。脚本会校验指定版本的 SHA-256。
 
 ```sh
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
@@ -30,12 +24,20 @@ s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILOR
 
 以 root 运行时省略 sudo。在命令最后追加 `--check` 可以先验证环境。首次安装可交互选择局域网地址，或在末尾传入 `--host` 和主机地址。省略地址并直接回车将只启用本机服务。安装后执行 `sudo kiloray pair` 查看配对码。升级前请暂停正在运行的任务。
 
+手动安装时，从同一版本下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256)，再按[首次安装](#首次安装)核对并运行。
+
+仓库为私有时，匿名下载不可用。已有仓库读取权限的用户可以在目标主机运行 `gh auth login`，然后在空目录内执行以下命令。
+
+```sh
+gh release download v1.0.1 -R KILORAY/kiloray -p kiloray-linux.run -p kiloray-linux.run.sha256 && sha256sum -c kiloray-linux.run.sha256 && sudo bash ./kiloray-linux.run
+```
+
 ## 生成安装包
 
 在开发机的项目根目录执行以下命令。第一条命令在临时目录测试安装器和插件命令行，第二条命令生成安装包。
 
 ```sh
-python3 -B -m unittest deploy.linux.test_installer deploy.linux.test_plugin_cli
+python3 -B -m unittest deploy.linux.test_bootstrap deploy.linux.test_installer deploy.linux.test_plugin_cli
 python3 -B deploy/linux/package.py
 bash deploy/linux/bootstrap.sh --build v1.0.1
 ```

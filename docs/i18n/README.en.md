@@ -64,29 +64,21 @@ The desktop app follows your system language by default. Choose **Settings → D
 
 ### 2. Install on Linux
 
-In a terminal on the target host, run one of the commands below. You need curl, Bash and sha256sum. The installer downloads the package and checks its SHA-256 digest against the expected value for that release before installing. On first use, select a LAN IPv4 address the desktop client can reach. Upgrades preserve existing pairings.
-
-**From the KILORAY website**
-
-```sh
-s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
-```
-
-**Alternatively, from GitHub Releases**
+Run this command on the target host. It fetches the script and installer from GitHub Releases and verifies the SHA-256 digest for that release before installing. On first use, select a LAN IPv4 address the desktop client can reach. Upgrades preserve existing pairings.
 
 ```sh
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-If you are already signed in as root, omit `sudo`. Append `--check` to either command to check the environment without installing. You can also get the offline installer from [Downloads](https://o0o0o0o0o0o0.xyz/downloads).
+As root, omit `sudo`. Append `--check` to check the environment without installing. For manual installation, download [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) and [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256) from GitHub.
 
 <details>
 <summary>Verify and install the package manually</summary>
 
-Run this command from the directory containing the installer. Compare the entire SHA-256 digest with the one on the downloads page. For a local build, use the accompanying `.sha256` file. **Stop if the digests differ.**
+Place the installer and checksum file in the same directory and run the following command there. Continue only if verification succeeds.
 
 ```sh
-sha256sum kiloray-linux.run
+sha256sum -c kiloray-linux.run.sha256
 ```
 
 Once the digest matches, run the installer. On the first installation, enter a host address your desktop can reach. For automatic discovery, use the LAN IPv4 address assigned to the host’s network interface. Leave the address blank to allow local access only.
@@ -172,7 +164,7 @@ Run the offline checks from the project root. Verify device startup, camera prev
 
 ```sh
 python3 -B -m unittest discover
-python3 -B -m unittest deploy.linux.test_installer deploy.linux.test_plugin_cli
+python3 -B -m unittest deploy.linux.test_bootstrap deploy.linux.test_installer deploy.linux.test_plugin_cli
 node --test tests/test_*.cjs plugin-sdk/test_sdk.cjs desktop/scripts/*.test.cjs
 npm --prefix desktop run typecheck
 ```

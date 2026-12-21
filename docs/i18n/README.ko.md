@@ -64,29 +64,21 @@ Ubuntu 24.04 전용 호스트를 권장합니다. root 권한과 systemd, Docker
 
 ### 2. Linux에 설치
 
-대상 호스트의 터미널에서 아래 두 명령 중 하나를 실행하세요. curl, Bash, sha256sum이 필요합니다. 온라인 설치 프로그램은 패키지를 내려받아 지정된 버전의 SHA-256 해시와 일치하는지 확인한 후 설치합니다. 처음 설치할 때는 데스크톱 앱에서 연결할 수 있는 로컬 네트워크의 IPv4 주소를 선택하세요. 업그레이드 시 기존 페어링 설정은 유지됩니다.
-
-**KILORAY 공식 웹사이트에서 설치**
-
-```sh
-s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
-```
-
-**GitHub Releases에서 설치**
+대상 호스트에서 다음 명령을 실행하세요. GitHub Releases에서 스크립트와 설치 파일을 받아 해당 버전의 SHA-256을 확인한 후 설치합니다. 처음 설치할 때는 데스크톱 앱에서 연결할 수 있는 로컬 네트워크의 IPv4 주소를 선택하세요. 업그레이드할 때 기존 페어링이 유지됩니다.
 
 ```sh
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-root로 로그인했다면 `sudo`를 생략할 수 있습니다. 설치하지 않고 환경만 확인하려면 명령 끝에 `--check`를 추가하세요. [다운로드](https://o0o0o0o0o0o0.xyz/downloads) 페이지에서 오프라인 설치 파일도 받을 수 있습니다.
+root로 로그인했다면 `sudo`를 생략하세요. 환경만 확인하려면 명령 끝에 `--check`를 추가하세요. 수동 설치에는 GitHub의 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) 파일과 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256) 파일이 필요합니다.
 
 <details>
 <summary>직접 검증하고 설치하기</summary>
 
-설치 파일이 있는 디렉터리에서 다음 명령을 실행하고 SHA-256 해시 전체가 다운로드 페이지에 표시된 값과 일치하는지 확인하세요. 직접 빌드했다면 함께 생성된 `.sha256` 파일과 비교하세요. **해시가 일치하지 않으면 설치를 중단하세요.**
+설치 파일과 체크섬 파일을 같은 디렉터리에 두고 다음 명령을 실행하세요. 검증에 성공한 경우에만 계속하세요.
 
 ```sh
-sha256sum kiloray-linux.run
+sha256sum -c kiloray-linux.run.sha256
 ```
 
 해시가 일치하면 설치 프로그램을 실행합니다. 처음 설치할 때는 안내에 따라 제어용 컴퓨터에서 접근할 수 있는 호스트 주소를 입력합니다. 자동 검색을 사용하려면 호스트의 네트워크 인터페이스에 할당된 LAN IPv4 주소를 입력하세요. 비워 두면 호스트에서만 접속할 수 있습니다.
@@ -172,7 +164,7 @@ Linux 설치 프로그램과 체크섬 파일은 `desktop/artifacts/linux/`에 �
 
 ```sh
 python3 -B -m unittest discover
-python3 -B -m unittest deploy.linux.test_installer deploy.linux.test_plugin_cli
+python3 -B -m unittest deploy.linux.test_bootstrap deploy.linux.test_installer deploy.linux.test_plugin_cli
 node --test tests/test_*.cjs plugin-sdk/test_sdk.cjs desktop/scripts/*.test.cjs
 npm --prefix desktop run typecheck
 ```

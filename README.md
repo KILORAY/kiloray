@@ -64,28 +64,21 @@
 
 ### 2. 在 Linux 上安装
 
-在目标服务器的终端执行以下命令。在线安装器会下载安装包，核对固定版本的 SHA-256，再启动安装。首次运行时选客户端可以访问的局域网 IPv4。升级时会保留原有配对设置。
-
-```sh
-s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
-```
-
-也可以在能够直接访问 GitHub Release 的服务器上执行
+在目标服务器执行以下命令，从 GitHub Releases 获取安装脚本和安装包。脚本会校验对应版本的 SHA-256，校验通过后再安装。首次安装时选择客户端能访问的局域网 IPv4。升级会保留已有配对。
 
 ```sh
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-已登录 root 的服务器可以省略 `sudo`。仅检查环境时在命令末尾追加 `--check`。[下载中心](https://o0o0o0o0o0o0.xyz/downloads) 也提供 GitHub 下载源和离线安装包。
+已登录 root 时省略 `sudo`。只检查环境时，在命令末尾追加 `--check`。手动安装请从 GitHub 下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256)。
 
 <details>
 <summary>手动校验和安装</summary>
 
-
-在安装包所在目录执行第一条命令，逐字比对下载中心显示的 SHA-256。自行构建的安装包可使用同目录的 `.sha256` 文件验证。摘要不一致时停止安装。
+将安装包和校验文件放在同一目录，执行以下命令。仅在输出 `kiloray-linux.run: OK` 或对应语言的成功提示后继续。
 
 ```sh
-sha256sum kiloray-linux.run
+sha256sum -c kiloray-linux.run.sha256
 ```
 
 确认后启动安装器。首次安装按提示填写客户端可以访问的主机地址。要自动发现，请填写主机网卡上的局域网 IPv4。留空只提供本机服务。
@@ -171,7 +164,7 @@ Linux 安装包及校验文件输出到 `desktop/artifacts/linux/`。macOS 上�
 
 ```sh
 python3 -B -m unittest discover
-python3 -B -m unittest deploy.linux.test_installer deploy.linux.test_plugin_cli
+python3 -B -m unittest deploy.linux.test_bootstrap deploy.linux.test_installer deploy.linux.test_plugin_cli
 node --test tests/test_*.cjs plugin-sdk/test_sdk.cjs desktop/scripts/*.test.cjs
 npm --prefix desktop run typecheck
 ```

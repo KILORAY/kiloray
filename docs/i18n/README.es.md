@@ -64,29 +64,21 @@ La aplicación de escritorio usa por defecto el idioma del sistema. En **Ajustes
 
 ### 2. Instala KILORAY en Linux
 
-Ejecuta uno de los siguientes comandos en el terminal del host de destino. Necesitas curl, Bash y sha256sum. El instalador descarga el paquete y comprueba que su hash SHA-256 coincida con el de la versión indicada antes de instalarlo. La primera vez, elige una dirección IPv4 de la red local accesible desde la aplicación de escritorio. Las actualizaciones conservan los emparejamientos existentes.
-
-**Desde el sitio web de KILORAY**
-
-```sh
-s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
-```
-
-**Como alternativa, desde GitHub Releases**
+Ejecuta este comando en el servidor de destino. Descarga el script y el paquete desde GitHub Releases y verifica el SHA-256 de la versión antes de instalar. La primera vez, elige una dirección IPv4 de la red local accesible desde la aplicación de escritorio. Las actualizaciones conservan los emparejamientos.
 
 ```sh
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-Si has iniciado sesión como root, puedes omitir `sudo`. Para comprobar el entorno sin instalar nada, añade `--check` al final del comando. En [Descargas](https://o0o0o0o0o0o0.xyz/downloads) también puedes obtener el instalador sin conexión.
+Si usas root, omite `sudo`. Para comprobar el entorno sin instalar, añade `--check` al final. Para la instalación manual, descarga [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) y [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256) desde GitHub.
 
 <details>
 <summary>Verificar e instalar el paquete manualmente</summary>
 
-Ejecuta este comando en el directorio del instalador. Compara el hash SHA-256 completo con el de la página de descargas. Si has generado el paquete localmente, usa el archivo `.sha256` que lo acompaña. **Detén la instalación si los valores difieren.**
+Coloca el instalador y el archivo de verificación en el mismo directorio y ejecuta allí este comando. Continúa solo si la verificación se completa correctamente.
 
 ```sh
-sha256sum kiloray-linux.run
+sha256sum -c kiloray-linux.run.sha256
 ```
 
 Si los valores coinciden, ejecuta el instalador. En la primera instalación, introduce una dirección del host accesible desde tu equipo. Para que la aplicación detecte el host automáticamente, usa la dirección IPv4 de la red local asignada a su interfaz de red. Deja el campo en blanco para permitir solo el acceso local.
@@ -172,7 +164,7 @@ Ejecuta las comprobaciones sin conexión desde la raíz del proyecto. Verifica p
 
 ```sh
 python3 -B -m unittest discover
-python3 -B -m unittest deploy.linux.test_installer deploy.linux.test_plugin_cli
+python3 -B -m unittest deploy.linux.test_bootstrap deploy.linux.test_installer deploy.linux.test_plugin_cli
 node --test tests/test_*.cjs plugin-sdk/test_sdk.cjs desktop/scripts/*.test.cjs
 npm --prefix desktop run typecheck
 ```
