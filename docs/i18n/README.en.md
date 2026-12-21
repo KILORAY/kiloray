@@ -22,7 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.1** · Android is the primary platform. iOS support is experimental.
+**KILORAY 1.0.2** · Android is the primary platform. iOS support is experimental.
+
+This release opens image recipes directly, imports base images by digest and shows hosted plugin licenses in the desktop app. Virtual Wi-Fi is now opt-in on Linux hosts (`--with-virtual-wifi`).
 
 **Business inquiries** · Contact [@KilorayQAQ](https://t.me/KilorayQAQ) on Telegram.
 
@@ -31,7 +33,7 @@
 | Set up your first Android device | [Quick start](#quick-start) · [Host requirements and installer options](../../deploy/linux/README.md) |
 | Run the same actions on several devices without writing code | [Run your first workflow](#run-your-first-workflow) · [Desktop guide](../../desktop/README.md) |
 | Sign in to the marketplace and run a plugin on multiple devices | [Hosted plugins](#run-hosted-plugins-in-the-desktop-app) · [Marketplace account](https://o0o0o0o0o0o0.xyz/creator) |
-| Give new devices the same apps, home screen and settings | [Customize an image](../../desktop/docs/images.md) · [Android base images](../../resources/redroid-images.json) |
+| Give new devices the same apps, home screen and settings | [Import an image recipe](#import-an-image-recipe) · [Customize an image](../../desktop/docs/images.md) · [Android base images](../../resources/redroid-images.json) |
 | Build a plugin you can install and distribute | [Offline example](#develop-and-install-a-plugin) · [SDK](../../plugin-sdk/README.md) · [Plugin specification](../../plugin-standard/README.md) |
 | Build and debug the project | [Build from source](#build-from-source) · [Testing and releases](#testing-and-releases) |
 
@@ -43,7 +45,7 @@
 | Devices and video | ReDroid, custom images, cloning, backups, streaming and input control | iDroid containers, streaming, snapshots of powered-off devices and cloning. Snapshots exclude live memory. H.264 streaming requires FFmpeg with libx264. |
 | Automation | Visual workflows, a UI element picker, JavaScript and signed plugins | Compatible scripts and plugins can tap coordinates, swipe, send selected system keys and detect screen changes. UI trees and visual workflows are unavailable. |
 
-The installer prepares Android 16 by default. Before using an image recipe, prepare a [base image](../../deploy/linux/README.md#选择-android-版本) on the target host that matches the version and architecture in the recipe. On x86_64 hosts, you can try ARM64 app translation for Android 16. Compatibility depends on the app and image. Translation applies to Android apps only. For iOS, check the [iOS host requirements](../../deploy/linux/README.md#ios-实验性容器) first.
+The installer prepares Android 16 by default. On x86_64 hosts, you can try ARM64 app translation for Android 16. Compatibility depends on the app and image. Translation applies to Android apps only. For iOS, check the [iOS host requirements](../../deploy/linux/README.md#ios-实验性容器) first.
 
 ## Quick start
 
@@ -56,7 +58,7 @@ Get the files you need from [GitHub Release](https://github.com/KILORAY/kiloray/
 | File | Purpose |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Desktop client for Macs with Apple silicon. The app uses an ad hoc signature and has not been notarized by Apple. |
-| `KILORAY-1.0.1-win-x64-setup.exe` | Windows x64 desktop installer. The installer is unsigned. Check the SHA-256 digest before opening it. |
+| `KILORAY-1.0.2-win-x64-setup.exe` | Windows x64 desktop installer. The installer is unsigned. Check the SHA-256 digest before opening it. |
 | `kiloray-linux.run` | Installer for x86_64 and ARM64 Linux. Install it online or copy the package to the host for manual installation. |
 | `KILORAY-source.tar.gz` | Source and SDK for local development. See [building for Windows](../../desktop/README.md#可选的-windows-构建). |
 
@@ -70,7 +72,7 @@ Run this command on the target host. It fetches the script and installer from Gi
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-As root, omit `sudo`. Append `--check` to check the environment without installing. For manual installation, download [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) and [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256) from GitHub.
+As root, omit `sudo`. Append `--check` to check the environment without installing. For manual installation, download [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) and [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256) from GitHub.
 
 <details>
 <summary>Verify and install the package manually</summary>
@@ -103,14 +105,20 @@ Management and streaming use TCP port 17443 by default. UDP port 7678 is for dis
 
 ## Run hosted plugins in the desktop app
 
-Buyers and developers use the same marketplace account. While registration is invite-only, you need a valid invitation code.
+Developers and buyers share one marketplace account. Registration requires an unexpired invitation code. You can browse without pairing a host and install the client and host software without an invitation.
 
 1. Register in the [Developer center](https://o0o0o0o0o0o0.xyz/creator). In the desktop app, open **Plugins → Hosted plugins** and select **Sign in to market** in the upper right.
-2. Choose a plugin and check its publisher, version and permissions. For a free plugin, select **Get for free**. Your marketplace account and host pairings are managed separately. You can browse the marketplace before adding a host.
-3. Select the running devices, set the parameters, review the device permissions for this run and click **Run now**. The client queues devices in batches according to your license, with up to four devices running at once. There is no need to copy a run code.
+2. Check the publisher, version and permissions. For free plugins, select **Get for free**. For other plugins, select **View license** to visit the website. Once you have a license, return to the app and select **Refresh market**. Look for **Licensed**.
+3. For device actions, select running devices on a paired, online host and check **Allow once**. For plugins that run without a device, choose the operating system if prompted. Set the parameters and select **Run now**. No run code is required. The client batches devices according to your license, up to four at a time.
 4. Check progress, elapsed time and results for each device. The hosted service receives your parameters and the results of authorized device actions. Never enter passwords or private keys. You can sign out of the marketplace when finished. Quitting the desktop app also clears your local sign-in session.
 
 Install and run signed offline plugins under **Plugins → Local plugins**.
+
+## Import an image recipe
+
+Download `kiloray.json` from the [developer guide](https://o0o0o0o0o0o0.xyz/developers). Select the target host, then choose **System images → Customize image → Open recipe** and select the file. For recipes with assets such as APKs or wallpaper, use **Open build kit** and select the entire folder.
+
+If the host lacks the required base image, select **Download and import**. The app checks the digest, Android version and architecture. If the architectures differ, change the host or recipe. Check the new image tag and select **Build and import**.
 
 ## Run your first workflow
 
@@ -152,11 +160,10 @@ We recommend Node.js 22, npm and Python 3.10 or later on a macOS or Linux develo
 npm ci --ignore-scripts
 npm --prefix desktop ci
 npm --prefix desktop run build
-python3 -B deploy/linux/package.py
 npm --prefix desktop start
 ```
 
-The Linux installer and checksum file appear in `desktop/artifacts/linux/`. On macOS, build the Linux installer first, then run `npm --prefix desktop run package:mac`. The resulting `desktop/artifacts/KILORAY.app` includes the installer. Standard builds use the supplied native components. Rebuilding them requires the corresponding Android toolchains.
+On macOS, run `npm --prefix desktop run package:mac` to create `desktop/artifacts/KILORAY.app`. To build the Linux installer separately, run `python3 -B deploy/linux/package.py`. The output goes to `desktop/artifacts/linux/`. The pairing dialog downloads the Linux installer from GitHub Releases. Standard builds use the supplied native components. Rebuilding them requires the corresponding Android toolchains.
 
 Start with the [desktop client](../../desktop/), [host services](../../server/), [tools](../../tools/) or [tests](../../tests/). Find deployment scripts in [deploy/](../../deploy/) and image build files in [deploy/images/](../../deploy/images/). Run `./kiloray` from the project root to open the desktop client.
 

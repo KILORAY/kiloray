@@ -85,3 +85,23 @@ test('a second process cannot open a window or silently accept a stdin pairing',
     assert.equal(windows.length, 0)
   }
 })
+
+test('pairing opens the matching GitHub Linux release only from the main window', async () => {
+  const { registerRemoteHosts } = require('../electron/remote-hosts.cjs')
+  const handlers = new Map(), opened = []
+  const appUrl = () => 'file:///fixture/index.html'
+  const frame = { url: appUrl() + '#/host' }
+  const sender = { mainFrame: frame }
+  registerRemoteHosts({
+    app: Object.assign(new EventEmitter(), { getPath: () => '/fixture' }),
+    ipcMain: { on() {}, handle: (name, fn) => handlers.set(name, fn) },
+    shell: { openExternal: async url => { opened.push(url) } },
+    appUrl, getMainWindow: () => ({ webContents: sender, isDestroyed: () => false })
+  })
+  const download = handlers.get('remote:installer')
+  await assert.rejects(download({ sender, senderFrame: { ...frame } }), /仅主窗口/)
+  await assert.rejects(download({ sender: { ...sender }, senderFrame: frame }), /仅主窗口/)
+  await download({ sender, senderFrame: frame }, 'https://fixture.invalid/ignored')
+  const { version } = require('../package.json')
+  assert.deepEqual(opened, [`https://github.com/KILORAY/kiloray/releases/download/v${version}/kiloray-linux.run`])
+})

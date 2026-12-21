@@ -3,9 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('kilorayDesktop', {
   market: (action, payload) => ipcRenderer.invoke('market:desktop', action, payload),
   pairRemote: (code, discovered) => ipcRenderer.invoke('remote:pair', code, discovered),
-  ...(process.argv.includes('--kiloray-linux-installer') ? {
-    saveLinuxInstaller: () => ipcRenderer.invoke('remote:installer')
-  } : {}),
+  downloadLinuxInstaller: () => ipcRenderer.invoke('remote:installer'),
   remoteBase: ip => ipcRenderer.sendSync('remote:base', ip),
   exportRemoteBackup: (ip, dbId) => ipcRenderer.invoke('remote:backup', ip, dbId),
   localServices: action => ipcRenderer.invoke('services:local', action),

@@ -22,7 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.1**　主な対応プラットフォームは Android です。iOS への対応は実験段階です。
+**KILORAY 1.0.2**　主な対応プラットフォームは Android です。iOS への対応は実験段階です。
+
+今回の更新で、レシピファイルを直接開き、ダイジェストで指定されたベースイメージを読み込めるようになりました。ホスト型プラグインのライセンスもアプリで確認できます。Linux の仮想 Wi-Fi は必要な場合に `--with-virtual-wifi` で有効にします。
 
 **法人のお問い合わせ・提携のご相談**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -31,7 +33,7 @@
 | 最初の Android 端末をセットアップする | [クイックスタート](#クイックスタート) · [ホストの要件とインストールオプション](../../deploy/linux/README.md) |
 | コードを書かずに複数の端末で同じ操作を行う | [初めてのワークフロー](#初めてのワークフロー) · [デスクトップアプリの使い方](../../desktop/README.md) |
 | ストアにサインインして複数の端末でプラグインを実行する | [ホスト型プラグイン](#デスクトップアプリでホスト型プラグインを実行する) · [ストアのアカウント](https://o0o0o0o0o0o0.xyz/creator) |
-| 新しい端末のアプリ、ホーム画面、設定を統一する | [イメージのカスタマイズ](../../desktop/docs/images.md) · [Android ベースイメージ](../../resources/redroid-images.json) |
+| 新しい端末のアプリ、ホーム画面、設定を統一する | [イメージレシピの読み込み](#イメージレシピの読み込み) · [イメージのカスタマイズ](../../desktop/docs/images.md) · [Android ベースイメージ](../../resources/redroid-images.json) |
 | インストールして配布できるプラグインを作る | [オフラインの実行例](#プラグインの開発とインストール) · [SDK](../../plugin-sdk/README.md) · [プラグイン仕様](../../plugin-standard/README.md) |
 | プロジェクトをビルドしてデバッグする | [ソースからのビルド](#ソースからのビルド) · [テストとリリース](#テストとリリース) |
 
@@ -43,7 +45,7 @@
 | 端末と画面配信 | ReDroid、カスタムイメージ、クローン、バックアップ、画面配信、入力操作。 | iDroid コンテナ、画面配信、電源を切った状態でのスナップショット、クローン。スナップショットには実行時のメモリは含まれません。H.264 配信には libx264 対応の FFmpeg が必要です。 |
 | 自動化 | ビジュアルワークフロー、画面上の UI 要素の選択、JavaScript、署名済みプラグイン。 | 対応するスクリプトやプラグインで、座標指定のタップ、スワイプ、一部のシステムキーの送信、画面の変化の検出ができます。UI ツリーとビジュアルワークフローには未対応です。 |
 
-初回インストールでは、既定で Android 16 が用意されます。イメージのレシピを使う前に、レシピで指定したバージョンとアーキテクチャに合う[ベースイメージ](../../deploy/linux/README.md#选择-android-版本)を対象ホストに用意してください。x86_64 ホストの Android 16 では、ARM64 アプリのバイナリ変換を試せます。互換性はアプリとイメージに依存します。変換の対象は Android アプリに限られます。iOS を使う場合は、先に [iOS のホスト要件](../../deploy/linux/README.md#ios-实验性容器)を確認してください。
+初回インストールでは、既定で Android 16 が用意されます。x86_64 ホストの Android 16 では、ARM64 アプリのバイナリ変換を試せます。互換性はアプリとイメージに依存します。変換の対象は Android アプリに限られます。iOS を使う場合は、先に [iOS のホスト要件](../../deploy/linux/README.md#ios-实验性容器)を確認してください。
 
 ## クイックスタート
 
@@ -56,7 +58,7 @@ Ubuntu 24.04 の専用ホストを推奨します。root 権限、systemd、Dock
 | ファイル | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Apple シリコン搭載 Mac 用のデスクトップアプリ。アドホック署名済みですが、Apple の公証は受けていません。 |
-| `KILORAY-1.0.1-win-x64-setup.exe` | Windows x64 用のデスクトップアプリのインストーラー。未署名です。実行する前に SHA-256 を照合してください。 |
+| `KILORAY-1.0.2-win-x64-setup.exe` | Windows x64 用のデスクトップアプリのインストーラー。未署名です。実行する前に SHA-256 を照合してください。 |
 | `kiloray-linux.run` | x86_64 と ARM64 に対応した Linux 用インストーラー。オンラインで実行するか、対象ホストにコピーして手動で実行します。 |
 | `KILORAY-source.tar.gz` | ローカル開発用のソースコードと SDK。自分でビルドする場合は [Windows 版のビルド手順](../../desktop/README.md#可选的-windows-构建)を参照してください。 |
 
@@ -70,7 +72,7 @@ Ubuntu 24.04 の専用ホストを推奨します。root 権限、systemd、Dock
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-root の場合は `sudo` を省略します。環境の確認だけを行う場合は末尾に `--check` を追加します。手動でインストールする場合は GitHub から [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) と [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256) をダウンロードしてください。
+root の場合は `sudo` を省略します。環境の確認だけを行う場合は末尾に `--check` を追加します。手動でインストールする場合は GitHub から [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) と [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256) をダウンロードしてください。
 
 <details>
 <summary>手動で検証してインストールする</summary>
@@ -103,14 +105,20 @@ sudo kiloray pair
 
 ## デスクトップアプリでホスト型プラグインを実行する
 
-マーケットの利用者と開発者は共通のアカウントを使います。招待制の期間中は登録に有効な招待コードが必要です。
+ストアの利用者と開発者は共通のアカウントを使います。登録には有効期限内の招待コードが必要です。ホストのペアリング前でもストアを閲覧でき、アプリやホストのインストールに招待コードは不要です。
 
 1. [開発者センター](https://o0o0o0o0o0o0.xyz/creator) の案内に従って登録します。デスクトップアプリで **プラグイン → ホスト型プラグイン** を開き、右上の **ストアにサインイン** をクリックします。
-2. プラグインを選び、発行元、バージョン、権限を確認します。無料のプラグインは **無料で入手** からライセンスを取得できます。ストアのアカウントとホストのペアリングは別々に管理されます。ホストを追加する前でもストアを閲覧できます。
-3. 起動済みの端末を選択し、パラメーターを設定します。今回付与する端末の権限を確認し、**今すぐ実行** をクリックします。アプリはライセンスの同時実行数に応じて端末をグループに分け、最大 4 台ずつ処理します。実行コードの入力は不要です。
+2. 発行元、バージョン、権限を確認します。無料の場合は **無料で入手** を選びます。それ以外は **ライセンスを表示** から公式サイトに進みます。取得後はアプリで **ストアを更新** を押し、**ライセンス取得済み** と表示されることを確認します。
+3. 端末を操作する場合は、ペアリング済みでオンラインのホストから起動中の端末を選び、**今回のみ許可** にチェックを入れます。端末が不要な場合は、表示に従って OS を選びます。パラメーターを設定して **今すぐ実行** を押します。実行コードは不要です。ライセンスの範囲内で最大 4 台ずつ処理します。
 4. 端末ごとに進捗、経過時間、結果を確認できます。パラメーターと許可した端末操作の結果はホスティングサービスに送信されます。パスワードや秘密鍵は入力しないでください。作業後はストアからサインアウトできます。アプリを終了した場合も、このパソコンのログイン状態は解除されます。
 
 署名済みのオフラインプラグインは **プラグイン → ローカルプラグイン** でインストールして実行できます。
+
+## イメージレシピの読み込み
+
+[開発者ガイド](https://o0o0o0o0o0o0.xyz/developers)から `kiloray.json` をダウンロードします。対象ホストを選び、**システムイメージ → カスタマイズ → レシピを開く** でファイルを指定します。APK や壁紙が付属する場合は **キットを開く** でフォルダ全体を選択します。
+
+指定のベースイメージがない場合は **取得して読み込む** を選びます。アプリがダイジェスト、Android のバージョン、アーキテクチャを確認します。アーキテクチャが異なる場合はホストかレシピを変更します。新しいタグを確認して **ビルドして読み込む** を押します。
 
 ## 初めてのワークフロー
 
@@ -152,11 +160,10 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 npm ci --ignore-scripts
 npm --prefix desktop ci
 npm --prefix desktop run build
-python3 -B deploy/linux/package.py
 npm --prefix desktop start
 ```
 
-Linux 用インストーラーとチェックサムファイルは `desktop/artifacts/linux/` に出力されます。macOS では先に Linux 用インストーラーをビルドし、その後 `npm --prefix desktop run package:mac` を実行します。生成される `desktop/artifacts/KILORAY.app` には Linux 用インストーラーが含まれます。通常のビルドでは同梱のネイティブコンポーネントを使用します。これらを再ビルドする場合は対応する Android ツールチェーンが必要です。
+macOS では `npm --prefix desktop run package:mac` で `desktop/artifacts/KILORAY.app` を生成します。Linux 用インストーラーは `python3 -B deploy/linux/package.py` で別途ビルドし、`desktop/artifacts/linux/` に出力します。ペアリング画面から GitHub Releases の Linux 用インストーラーをダウンロードできます。通常のビルドでは同梱のネイティブコンポーネントを使用します。再ビルドには対応する Android ツールチェーンが必要です。
 
 開発にあたっては、[デスクトップアプリ](../../desktop/)、[ホストサービス](../../server/)、[ツール](../../tools/)、[テスト](../../tests/)を参照してください。`state/` と `outputs/` はそのまま残します。
 

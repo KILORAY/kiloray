@@ -42,8 +42,7 @@ export default {
   "公网配对": ["公網配對", "Internet pairing", "インターネット接続", "인터넷 페어링", "Vía Internet", "Pela internet"],
   "配对码": ["配對碼", "Pairing code", "ペアリングコード", "페어링 코드", "Código de vínculo", "Código de pareamento"],
   "保存中…": ["儲存中…", "Saving…", "保存中…", "저장 중…", "Guardando…", "Salvando…"],
-  "已保存 Linux 安装包": ["已儲存 Linux 安裝程式", "Linux installer saved", "Linux インストーラーを保存しました", "Linux 설치 파일 저장됨", "Instalador de Linux guardado", "Instalador do Linux salvo"],
-  "保存 Linux 安装包": ["儲存 Linux 安裝程式", "Save Linux installer", "Linux インストーラーを保存", "Linux 설치 파일 저장", "Guardar instalador de Linux", "Salvar instalador do Linux"],
+  "从 GitHub 下载 Linux 安装包": ["從 GitHub 下載 Linux 安裝程式", "Download Linux installer from GitHub", "GitHub から Linux インストーラーをダウンロード", "GitHub에서 Linux 설치 파일 다운로드", "Descargar el instalador de Linux desde GitHub", "Baixar o instalador do Linux pelo GitHub"],
   "粘贴服务端配对码": ["粘貼服務端配對碼", "Paste the host pairing code", "ホストのコードを貼り付け", "호스트 페어링 코드 붙여넣기", "Pega el código del host", "Cole o código do host"],
   "主机 IP 或域名": ["主機 IP 或域名", "Host IP or domain", "ホストの IP またはドメイン", "호스트 IP 또는 도메인", "IP o dominio del host", "IP ou domínio do host"],
   "分组名称": ["群組名稱", "Group name", "グループ名", "그룹 이름", "Nombre del grupo", "Nome do grupo"],
@@ -105,6 +104,6 @@ export default {
   "配对码已失效": ["配對碼已失效", "Pairing code expired", "コードの有効期限切れ", "페어링 코드 만료됨", "Código caducado", "Código expirado"],
   "分组名称已存在": ["群組名稱已存在", "Group name already in use", "同名のグループがあります", "이미 사용 중인 그룹 이름", "Ya existe este grupo", "O grupo já existe"],
   "配对失败，请检查配对码与主机连接": ["配對失敗，請檢查配對碼與主機連接", "Pairing failed. Check the code and connection.", "コードと接続を確認してください。", "코드와 연결을 확인하세요.", "Revisa el código y la conexión.", "Confira o código e a conexão."],
-  "未能保存 Linux 安装包": ["未能儲存 Linux 安裝程式", "Could not save the Linux installer", "インストーラーを保存できません", "설치 파일 저장 실패", "No se guardó el instalador de Linux", "Falha ao salvar o instalador do Linux"],
+  "无法打开 GitHub 下载链接": ["無法開啟 GitHub 下載連結", "Could not open the GitHub download link", "GitHub のダウンロードリンクを開けませんでした", "GitHub 다운로드 링크를 열 수 없습니다", "No se pudo abrir el enlace de descarga de GitHub", "Não foi possível abrir o link de download do GitHub"],
   "保存失败，请重试": ["儲存失敗，請重試", "Save failed. Try again.", "もう一度保存してください。", "다시 저장해 보세요.", "No se guardó. Inténtalo de nuevo.", "Falha ao salvar. Tente novamente."]
 }

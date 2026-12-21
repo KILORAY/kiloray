@@ -201,7 +201,7 @@ declare global {
       setStore(next: DesktopStoreData): Promise<DesktopStoreData>
       discoverHosts(timeoutMs?: number, secureOnly?: boolean): Promise<DiscoveryResult[]>
       pairRemote(code: string, discovered?: LanHost): Promise<PairedHost>
-      saveLinuxInstaller?(): Promise<{ saved: boolean }>
+      downloadLinuxInstaller?(): Promise<void>
       remoteBase(ip: string): string | null
       exportRemoteBackup(ip: string, dbId: string): Promise<{ saved: boolean }>
       phoneMenu(running: boolean, proxyCount?: number): Promise<string | null>

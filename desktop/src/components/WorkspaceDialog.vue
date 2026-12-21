@@ -18,12 +18,11 @@
         <div v-if="remote" class="field">
           <div class="pairing-header">
             <label for="pairing-code">{{ $t('配对码') }}</label>
-            <button v-if="canSaveInstaller" type="button" class="ghost sm installer" @click="saveInstaller"
-              :disabled="busy" :aria-busy="installer === 'saving'" aria-live="polite">
-              <LoaderCircle v-if="installer === 'saving'" class="spinner" :size="14" />
-              <Check v-else-if="installer === 'saved'" :size="14" />
+            <button v-if="canDownloadInstaller" type="button" class="ghost sm installer" @click="downloadInstaller"
+              :disabled="busy" :aria-busy="openingInstaller">
+              <LoaderCircle v-if="openingInstaller" class="spinner" :size="14" />
               <Download v-else :size="14" />
-              {{ installer === 'saving' ? $t('保存中…') : installer === 'saved' ? $t('已保存 Linux 安装包') : $t('保存 Linux 安装包') }}
+              {{ $t('从 GitHub 下载 Linux 安装包') }}
             </button>
           </div>
           <input id="pairing-code" type="password" v-model.trim="code" required maxlength="4096" ref="pairField"
@@ -55,7 +54,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { Check, Download, LoaderCircle, Network, ShieldCheck } from 'lucide-vue-next'
+import { Download, LoaderCircle, Network, ShieldCheck } from 'lucide-vue-next'
 import { isRemoteHost, pairedId } from '@/api/client'
 import { useAppStore } from '@/stores/appStore'
 import type { LanHost } from '@/types'
@@ -65,26 +64,26 @@ const store = useAppStore()
 const name = ref(props.host ? '127.0.0.1' : props.group?.name || '')
 const port = ref(18182)
 const submitting = ref(false)
-const installer = ref<'idle' | 'saving' | 'saved'>('idle')
-const busy = computed(() => submitting.value || installer.value === 'saving')
+const openingInstaller = ref(false)
+const busy = computed(() => submitting.value || openingInstaller.value)
 const error = ref('')
 const canPair = !!window.kilorayDesktop?.pairRemote
-const canSaveInstaller = typeof window.kilorayDesktop?.saveLinuxInstaller === 'function'
+const canDownloadInstaller = typeof window.kilorayDesktop?.downloadLinuxInstaller === 'function'
 const remote = ref(!!props.discovered)
 const code = ref('')
 const nameField = ref<HTMLInputElement>()
 const pairField = ref<HTMLInputElement>()
 
-async function saveInstaller() {
-  if (busy.value || !window.kilorayDesktop?.saveLinuxInstaller) return
-  installer.value = 'saving'
+async function downloadInstaller() {
+  if (busy.value || !window.kilorayDesktop?.downloadLinuxInstaller) return
+  openingInstaller.value = true
   error.value = ''
   try {
-    const result = await window.kilorayDesktop.saveLinuxInstaller()
-    installer.value = result.saved ? 'saved' : 'idle'
+    await window.kilorayDesktop.downloadLinuxInstaller()
   } catch {
-    installer.value = 'idle'
-    error.value = '未能保存 Linux 安装包'
+    error.value = '无法打开 GitHub 下载链接'
+  } finally {
+    openingInstaller.value = false
   }
   await nextTick()
   pairField.value?.focus()
@@ -167,9 +166,9 @@ async function save() {
 .scan-info p { color: var(--muted); line-height: 1.6; margin: 8px 0 0; }
 .scan-info code { color: var(--text); user-select: text; white-space: nowrap; }
 .segmented button { flex: 1; }
-.pairing-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.pairing-header { display:flex; flex-wrap:wrap; gap:4px; align-items:center; justify-content:space-between; margin-bottom:6px; }
 .pairing-header label { margin:0; }
-.installer { color:var(--muted); margin-right:-8px; }
+.installer { color:var(--muted); margin-left:auto; margin-right:-8px; max-width:100%; height:auto; white-space:normal; }
 .installer:hover { color:var(--fg); }
 @media (prefers-reduced-motion: no-preference) {
   .spinner { animation:rotate 1s linear infinite; }

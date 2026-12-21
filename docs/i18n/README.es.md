@@ -22,7 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.1** · Android es la plataforma principal. El soporte para iOS es experimental.
+**KILORAY 1.0.2** · Android es la plataforma principal. El soporte para iOS es experimental.
+
+Esta versión abre recetas de imagen directamente, importa imágenes base por su hash y muestra las licencias de los plugins alojados. Para activar la Wi-Fi virtual en Linux, usa `--with-virtual-wifi`.
 
 **Consultas comerciales** · Contacta con [@KilorayQAQ](https://t.me/KilorayQAQ) en Telegram.
 
@@ -31,7 +33,7 @@
 | Configurar tu primer dispositivo Android | [Inicio rápido](#inicio-rápido) · [Requisitos del host y opciones de instalación](../../deploy/linux/README.md) |
 | Repetir las mismas acciones en varios dispositivos sin programar | [Ejecutar tu primer flujo de trabajo](#ejecutar-tu-primer-flujo-de-trabajo) · [Guía de la aplicación de escritorio](../../desktop/README.md) |
 | Inicia sesión en la tienda y ejecuta un plugin en varios dispositivos | [Plugins alojados](#ejecutar-plugins-alojados-en-la-aplicación-de-escritorio) · [Cuenta de la tienda](https://o0o0o0o0o0o0.xyz/creator) |
-| Crear dispositivos con las mismas aplicaciones, pantalla de inicio y configuración | [Personalizar una imagen](../../desktop/docs/images.md) · [Imágenes base de Android](../../resources/redroid-images.json) |
+| Crear dispositivos con las mismas aplicaciones, pantalla de inicio y configuración | [Importar una receta de imagen](#importar-una-receta-de-imagen) · [Personalizar una imagen](../../desktop/docs/images.md) · [Imágenes base de Android](../../resources/redroid-images.json) |
 | Crear un plugin que puedas instalar y distribuir | [Ejemplo sin conexión](#desarrollar-e-instalar-un-plugin) · [SDK](../../plugin-sdk/README.md) · [Especificación de plugins](../../plugin-standard/README.md) |
 | Compilar y depurar el proyecto | [Compilar desde el código fuente](#compilar-desde-el-código-fuente) · [Pruebas y publicación de versiones](#pruebas-y-publicación-de-versiones) |
 
@@ -43,7 +45,7 @@
 | Dispositivos y vídeo | ReDroid, imágenes personalizadas, clonación, copias de seguridad, transmisión de pantalla y control remoto. | Contenedores iDroid, transmisión de pantalla, instantáneas de dispositivos apagados y clonación. Las instantáneas excluyen el contenido de la memoria RAM. La transmisión en H.264 requiere FFmpeg con libx264. |
 | Automatización | Flujos de trabajo visuales, selector de elementos de la interfaz, JavaScript y plugins firmados. | Los scripts y plugins compatibles permiten pulsar en coordenadas concretas, deslizar el dedo, enviar determinadas pulsaciones de teclas del sistema y detectar cambios en pantalla. Los árboles de elementos de la interfaz y los flujos visuales no están disponibles. |
 
-El instalador prepara Android 16 de forma predeterminada. Antes de usar una receta de imagen, prepara en el host de destino una [imagen base](../../deploy/linux/README.md#选择-android-版本) que coincida con la versión y la arquitectura de la receta. En hosts x86_64 puedes probar la traducción de instrucciones para ejecutar aplicaciones ARM64 en Android 16. La compatibilidad depende de la aplicación y de la imagen. La traducción solo se aplica a las aplicaciones de Android. Para iOS, consulta primero los [requisitos del host](../../deploy/linux/README.md#ios-实验性容器).
+El instalador prepara Android 16 de forma predeterminada. En hosts x86_64 puedes probar la traducción de instrucciones para ejecutar aplicaciones ARM64 en Android 16. La compatibilidad depende de la aplicación y de la imagen. La traducción solo se aplica a las aplicaciones de Android. Para iOS, consulta primero los [requisitos del host](../../deploy/linux/README.md#ios-实验性容器).
 
 ## Inicio rápido
 
@@ -56,7 +58,7 @@ Obtén los archivos necesarios en [GitHub Release](https://github.com/KILORAY/ki
 | Archivo | Uso |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Aplicación de escritorio para Mac con chip de Apple. La aplicación tiene una firma ad hoc y aún no ha pasado por el proceso de notarización de Apple. |
-| `KILORAY-1.0.1-win-x64-setup.exe` | Instalador para Windows x64. El instalador no está firmado. Verifica el hash SHA-256 antes de abrirlo. |
+| `KILORAY-1.0.2-win-x64-setup.exe` | Instalador para Windows x64. El instalador no está firmado. Verifica el hash SHA-256 antes de abrirlo. |
 | `kiloray-linux.run` | Instalador para Linux x86_64 y ARM64. Puedes instalarlo en línea o copiar el paquete al host para instalarlo manualmente. |
 | `KILORAY-source.tar.gz` | Código fuente y SDK para desarrollo local. Consulta las [instrucciones de compilación para Windows](../../desktop/README.md#可选的-windows-构建). |
 
@@ -70,7 +72,7 @@ Ejecuta este comando en el servidor de destino. Descarga el script y el paquete 
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-Si usas root, omite `sudo`. Para comprobar el entorno sin instalar, añade `--check` al final. Para la instalación manual, descarga [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) y [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256) desde GitHub.
+Si usas root, omite `sudo`. Para comprobar el entorno sin instalar, añade `--check` al final. Para la instalación manual, descarga [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) y [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256) desde GitHub.
 
 <details>
 <summary>Verificar e instalar el paquete manualmente</summary>
@@ -103,14 +105,20 @@ De forma predeterminada, la gestión y la transmisión de pantalla usan el puert
 
 ## Ejecutar plugins alojados en la aplicación de escritorio
 
-Los compradores y desarrolladores usan la misma cuenta. Durante el período de registro por invitación se necesita un código válido.
+Compradores y desarrolladores usan la misma cuenta. El registro requiere un código de invitación vigente. Puedes explorar la tienda sin emparejar un host e instalar la aplicación y el host sin invitación.
 
 1. Regístrate en el [Centro de desarrollo](https://o0o0o0o0o0o0.xyz/creator). En la aplicación de escritorio, abre **Plugins → Plugins alojados** y pulsa **Iniciar sesión en la tienda** en la esquina superior derecha.
-2. Elige un plugin y revisa el editor, la versión y los permisos. Para conseguir una licencia gratuita, pulsa **Obtener gratis**. La cuenta de la tienda y el emparejamiento de hosts se gestionan por separado. Puedes explorar la tienda antes de añadir un host.
-3. Selecciona los dispositivos que estén encendidos y configura los parámetros. Confirma los permisos de esta ejecución y pulsa **Ejecutar ahora**. La aplicación organiza los dispositivos en lotes según el límite de la licencia y ejecuta el plugin en un máximo de cuatro dispositivos a la vez. No tienes que copiar ningún código de ejecución.
+2. Revisa el editor, la versión y los permisos. Para los plugins gratuitos, pulsa **Obtener gratis**. Para los demás, pulsa **Ver licencia** para ir al sitio web. Cuando obtengas la licencia, vuelve a la aplicación, pulsa **Actualizar tienda** y comprueba que aparezca **Con licencia**.
+3. Si el plugin controla dispositivos, elige los que estén encendidos en un host emparejado y en línea y marca **Permitir una vez**. Si funciona sin dispositivos, selecciona el sistema operativo cuando se solicite. Configura los parámetros y pulsa **Ejecutar ahora**. No necesitas un código de ejecución. La aplicación procesa lotes de hasta cuatro dispositivos a la vez, según tu licencia.
 4. Consulta el progreso, el tiempo transcurrido y el resultado de cada dispositivo. El servicio recibe los parámetros y los resultados de las acciones autorizadas en los dispositivos. No introduzcas contraseñas ni claves privadas. Al terminar, puedes cerrar la sesión de la tienda. Al salir de la aplicación también se borra la sesión local.
 
 Puedes instalar y ejecutar los plugins sin conexión firmados en **Plugins → Plugins locales**.
+
+## Importar una receta de imagen
+
+Descarga `kiloray.json` desde la [guía de desarrollo](https://o0o0o0o0o0o0.xyz/developers). Selecciona el host de destino y abre el archivo en **Imágenes → Personalizar → Abrir receta**. Si la receta incluye archivos APK o fondos de pantalla, pulsa **Abrir kit** y selecciona la carpeta completa.
+
+Si falta la imagen base requerida, pulsa **Descargar e importar**. La aplicación comprueba el hash, la versión de Android y la arquitectura. Si las arquitecturas no coinciden, cambia de host o de receta. Revisa la etiqueta de la nueva imagen y pulsa **Compilar e importar**.
 
 ## Ejecutar tu primer flujo de trabajo
 
@@ -152,11 +160,10 @@ Recomendamos usar Node.js 22, npm y Python 3.10 o posterior en un equipo de desa
 npm ci --ignore-scripts
 npm --prefix desktop ci
 npm --prefix desktop run build
-python3 -B deploy/linux/package.py
 npm --prefix desktop start
 ```
 
-El instalador de Linux y el archivo de verificación se generan en `desktop/artifacts/linux/`. En macOS, genera primero el instalador de Linux y después ejecuta `npm --prefix desktop run package:mac`. La aplicación resultante, `desktop/artifacts/KILORAY.app`, incluye el instalador. Las compilaciones estándar usan los componentes nativos incluidos. Para volver a compilarlos necesitas las herramientas de desarrollo de Android correspondientes.
+En macOS, ejecuta `npm --prefix desktop run package:mac` para generar `desktop/artifacts/KILORAY.app`. Para generar el instalador de Linux por separado en `desktop/artifacts/linux/`, ejecuta `python3 -B deploy/linux/package.py`. El cuadro de emparejamiento descarga el instalador de Linux desde GitHub Releases. Las compilaciones estándar usan los componentes nativos incluidos. Para volver a compilarlos necesitas las herramientas de desarrollo de Android correspondientes.
 
 Puedes empezar por el [cliente de escritorio](../../desktop/), los [servicios del host](../../server/), las [herramientas](../../tools/) o las [pruebas](../../tests/). Conserva intactos los directorios `state/` y `outputs/`.
 

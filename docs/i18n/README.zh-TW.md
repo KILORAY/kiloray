@@ -22,7 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.1**　主要支援 Android，iOS 支援仍在實驗階段。
+**KILORAY 1.0.2**　主要支援 Android，iOS 支援仍在實驗階段。
+
+此版本可直接開啟映像檔配方、依摘要匯入基礎映像檔，並在桌面版查看託管外掛程式的授權。Linux 主機的虛擬 Wi-Fi 改為視需要啟用（`--with-virtual-wifi`）。
 
 **商務合作**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -31,7 +33,7 @@
 | 首次安裝並啟動 Android 雲端手機 | [快速部署](#快速部署) · [主機需求與安裝參數](../../deploy/linux/README.md) |
 | 不寫程式，讓多台雲端手機執行相同操作 | [第一次執行工作流程](#第一次執行工作流程) · [桌面版操作手冊](../../desktop/README.md) |
 | 登入市集並在多台雲端手機執行外掛程式 | [託管外掛程式](#在桌面版執行託管外掛程式) · [市集帳號](https://o0o0o0o0o0o0.xyz/creator) |
-| 為新裝置預先安裝相同的應用程式，套用一致的主畫面配置與設定 | [自訂映像檔](../../desktop/docs/images.md) · [Android 基礎映像檔](../../resources/redroid-images.json) |
+| 為新裝置預先安裝相同的應用程式，套用一致的主畫面配置與設定 | [匯入映像檔配方](#匯入映像檔配方) · [自訂映像檔](../../desktop/docs/images.md) · [Android 基礎映像檔](../../resources/redroid-images.json) |
 | 開發可供安裝與散布的外掛程式 | [離線範例](#開發與安裝外掛程式) · [SDK](../../plugin-sdk/README.md) · [外掛程式規格](../../plugin-standard/README.md) |
 | 建置專案與偵錯 | [從原始碼建置](#從原始碼建置) · [驗證與發行](#驗證與發行) |
 
@@ -43,7 +45,7 @@
 | 裝置 | ReDroid、自訂映像檔、複製、備份、螢幕鏡像與輸入控制 | iDroid 容器、螢幕鏡像、關機狀態下的快照與複製。快照不含執行時的記憶體內容。H.264 串流需要支援 libx264 的 FFmpeg |
 | 自動化 | 視覺化節點、選取畫面元件、JavaScript 與已簽署的外掛程式 | 相容的指令碼與外掛程式可按座標點選、滑動、操作部分系統按鍵及偵測畫面變化。目前尚未支援元件樹與視覺化工作流程 |
 
-首次安裝時，安裝程式預設會準備 Android 16。使用映像檔配方前，請先在目標主機上準備版本與架構均符合配方的[基礎映像檔](../../deploy/linux/README.md#选择-android-版本)。在 x86_64 主機上，可試用 Android 16 的 ARM64 應用程式轉譯功能。相容性取決於應用程式與映像檔。這項轉譯功能無法提供 iOS 執行環境。如需使用 iOS，請先確認 [iOS 主機需求](../../deploy/linux/README.md#ios-实验性容器)。
+首次安裝時，安裝程式預設會準備 Android 16。在 x86_64 主機上，可試用 Android 16 的 ARM64 應用程式轉譯功能。相容性取決於應用程式與映像檔。這項轉譯功能無法提供 iOS 執行環境。如需使用 iOS，請先確認 [iOS 主機需求](../../deploy/linux/README.md#ios-实验性容器)。
 
 ## 快速部署
 
@@ -56,7 +58,7 @@
 | 檔案 | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | 適用於搭載 Apple 晶片的 Mac。桌面版採用臨時簽章，尚未通過 Apple 公證 |
-| `KILORAY-1.0.1-win-x64-setup.exe` | Windows x64 桌面版安裝程式。此安裝程式尚未簽署，請先核對 SHA-256，再開啟安裝精靈 |
+| `KILORAY-1.0.2-win-x64-setup.exe` | Windows x64 桌面版安裝程式。此安裝程式尚未簽署，請先核對 SHA-256，再開啟安裝精靈 |
 | `kiloray-linux.run` | 支援 x86_64 與 ARM64 的 Linux 安裝程式，可線上安裝或複製到主機手動安裝 |
 | `KILORAY-source.tar.gz` | 供本機開發使用的原始碼與 SDK。自行打包時可參閱 [Windows 建置說明](../../desktop/README.md#可选的-windows-构建) |
 
@@ -70,7 +72,7 @@
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-使用 root 登入時可省略 `sudo`。僅檢查環境時，在指令末尾加上 `--check`。手動安裝請從 GitHub 下載 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256)。
+使用 root 登入時可省略 `sudo`。僅檢查環境時，在指令末尾加上 `--check`。手動安裝請從 GitHub 下載 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256)。
 
 <details>
 <summary>手動驗證與安裝</summary>
@@ -103,14 +105,20 @@ sudo kiloray pair
 
 ## 在桌面版執行託管外掛程式
 
-市集使用者和開發者共用帳號。邀請制期間，註冊需要有效的邀請碼。
+市集使用者和開發者共用帳號。註冊須提供有效的限時邀請碼。瀏覽市集無須配對主機，安裝桌面版與部署主機也無須邀請碼。
 
 1. 請依照[開發者中心](https://o0o0o0o0o0o0.xyz/creator)的指示註冊。在桌面版開啟「外掛程式 → 託管外掛程式」，按一下右上角的「登入市集」。
-2. 選擇外掛程式，核對發佈者、版本與權限。免費作品可按「免費取得」取得授權。市集帳號與主機配對分開管理，尚未新增主機也能瀏覽市集。
-3. 勾選已啟動的雲端手機，設定參數，確認本次授予的裝置權限後，按「立即執行」。桌面版會依授權允許的同時執行數分批處理，每批最多同時執行 4 台，無須手動傳遞執行碼。
+2. 選擇外掛程式並核對發佈者、版本與權限。免費作品請按「免費取得」。其他作品請按「檢視授權」前往官網，取得授權後回到桌面版按「重新整理市集」，確認顯示「已授權」。
+3. 需要操作裝置時，勾選已配對且上線的主機上正在執行的雲端手機，再勾選「允許這次使用」。無須裝置的外掛程式只要依提示選擇作業系統。設定參數後按「立即執行」，無須執行碼。桌面版會依授權額度分批處理，最多同時執行 4 台。
 4. 查看每台裝置的進度、耗時與結果。託管服務會收到參數及已授權的裝置操作結果，請勿輸入密碼或金鑰。完成後可登出市集，結束桌面版程式也會清除本機的登入狀態。
 
 已簽署的離線外掛程式仍可在「外掛程式 → 本機外掛程式」安裝及執行。
+
+## 匯入映像檔配方
+
+從[開發者指南](https://o0o0o0o0o0o0.xyz/developers)下載 `kiloray.json`。選好目標主機，在「系統映像 → 定制映像 → 打開配方」選取該檔案。配方若含 APK 或桌布等附件，請改用「打開構建包」選取整個資料夾。
+
+若主機缺少指定的基礎映像檔，請按「下載並導入」。桌面版會核對摘要、Android 版本和架構。架構不符時請更換主機或配方。確認新映像檔的標籤後，按「打包並導入」。
 
 ## 第一次執行工作流程
 
@@ -152,11 +160,10 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 npm ci --ignore-scripts
 npm --prefix desktop ci
 npm --prefix desktop run build
-python3 -B deploy/linux/package.py
 npm --prefix desktop start
 ```
 
-Linux 安裝檔與校驗檔會輸出至 `desktop/artifacts/linux/`。在 macOS 上，請先建置 Linux 安裝檔，再執行 `npm --prefix desktop run package:mac`。產生的 `desktop/artifacts/KILORAY.app` 會內含該安裝檔。一般建置會使用隨附的原生元件。若要重新編譯這些元件，還需要對應的 Android 工具鏈。
+在 macOS 上執行 `npm --prefix desktop run package:mac` 產生 `desktop/artifacts/KILORAY.app`。Linux 安裝檔可用 `python3 -B deploy/linux/package.py` 另行建置，輸出至 `desktop/artifacts/linux/`。配對視窗會透過 GitHub Releases 下載 Linux 安裝檔。一般建置會使用隨附的原生元件。若要重新編譯這些元件，還需要對應的 Android 工具鏈。
 
 開發時可直接查看[桌面版](../../desktop/)、[主機服務](../../server/)、[工具指令碼](../../tools/)和[測試](../../tests/)。Linux 安裝程式會保留原有的執行路徑。
 

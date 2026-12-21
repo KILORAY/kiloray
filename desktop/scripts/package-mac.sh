@@ -30,9 +30,6 @@ cp -R package.json dist electron "$resources/app/"
 cp ../LICENSE ../NOTICE ../THIRD_PARTY.md "$resources/"
 node scripts/copy-runtime-licenses.cjs "$resources"
 cp ../resources/redroid-images.json "$resources/app/electron/"
-if [[ -f artifacts/linux/kiloray-linux.run ]]; then
-  cp artifacts/linux/kiloray-linux.run "$resources/"
-fi
 mv "$contents/MacOS/Electron" "$contents/MacOS/KILORAY"
 plist="$contents/Info.plist"
 version=$(node -p "require('./package.json').version")

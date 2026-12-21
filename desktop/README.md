@@ -22,7 +22,9 @@ To change the display language, open **Settings → Defaults → App language**.
 
 ## 连接 Linux 主机
 
-打开「主机管理 → 添加主机 → 公网配对」，可以直接保存随客户端提供的 Linux 安装包。在目标主机上运行 `sudo bash ./kiloray-linux.run`，将生成的配对码粘贴回客户端。见 [主机要求与安装说明](../deploy/linux/README.md)。
+在目标服务器上按[主机安装说明](../deploy/linux/README.md#在线安装或升级)执行一行命令即可安装。手动安装时，在「主机管理 → 添加主机 → 公网配对」点击下载按钮，从 GitHub Releases 获取 Linux 安装包。请用同一版本的校验文件核对 SHA-256，再运行 `sudo bash ./kiloray-linux.run`。
+
+安装时选择客户端可达的主机地址。执行 `sudo kiloray pair` 获取配对码，回到客户端粘贴完整配对码并确认。局域网主机也可以从「主机管理 → 扫描」进入配对。
 
 ## 本机服务与负载
 

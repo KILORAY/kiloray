@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('kilorayDesktop', {
   pairRemote: code => ipcRenderer.invoke('ui-test:pair', code),
-  saveLinuxInstaller: () => ipcRenderer.invoke('ui-test:installer'),
+  downloadLinuxInstaller: () => ipcRenderer.invoke('ui-test:installer'),
   remoteBase: ip => ip === '0123456789abcdef0123456789abcdef.kiloray.invalid' ? 'http://127.0.0.1:58208/fixture-only' : null,
   exportRemoteBackup: (ip, id) => ipcRenderer.invoke('ui-test:backup', ip, id),
   localServices: action => ipcRenderer.invoke('ui-test:local-services', action),

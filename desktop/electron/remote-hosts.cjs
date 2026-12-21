@@ -169,7 +169,7 @@ function registry(directory, safeStorage) {
   return { pair, restore, reconcile, close, lookup: ip => active.get(ip) }
 }
 
-function registerRemoteHosts({ app, ipcMain, safeStorage, dialog, appUrl, getMainWindow, getPhones }) {
+function registerRemoteHosts({ app, ipcMain, safeStorage, dialog, shell, appUrl, getMainWindow, getPhones }) {
   const hosts = registry(path.join(app.getPath('userData'), 'remote-hosts'), safeStorage)
   function trusted(event, mainOnly = false) {
     const main = getMainWindow()
@@ -186,15 +186,9 @@ function registerRemoteHosts({ app, ipcMain, safeStorage, dialog, appUrl, getMai
     return hosts.pair(code, undefined, discovered)
   })
   ipcMain.handle('remote:installer', async event => {
-    if (!trusted(event, true)) throw Error('仅主窗口可导出安装包')
-    const name = 'kiloray-linux.run'
-    const source = app.isPackaged ? path.join(process.resourcesPath, name)
-      : path.join(__dirname, '../artifacts/linux', name)
-    if (!fs.existsSync(source)) throw Error('当前版本未附带 Linux 安装包')
-    const result = await dialog.showSaveDialog(getMainWindow(), { defaultPath: name })
-    if (result.canceled || !result.filePath) return { saved: false }
-    if (result.filePath !== source) await fs.promises.copyFile(source, result.filePath)
-    return { saved: true }
+    if (!trusted(event, true)) throw Error('仅主窗口可下载安装包')
+    const { version } = require('../package.json')
+    return shell.openExternal(`https://github.com/KILORAY/kiloray/releases/download/v${version}/kiloray-linux.run`)
   })
   ipcMain.handle('remote:backup', async (event, ip, id) => {
     if (!trusted(event, true) || !hosts.lookup(ip) || !/^KILO[A-F0-9]{20}$/.test(id)) throw Error('无效的备份目标')

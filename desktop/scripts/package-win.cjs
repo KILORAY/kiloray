@@ -207,10 +207,6 @@ async function main() {
     // Electron already ships its own notices alongside the Windows executable.
     execFileSync(process.execPath, [path.join(__dirname, 'copy-runtime-licenses.cjs'), iconDir])
     extraResources.push({ from: path.join(iconDir, 'LICENSES.runtime.txt'), to: 'LICENSES.runtime.txt' })
-    const linuxInstaller = path.join(DESKTOP_ROOT, 'artifacts/linux/kiloray-linux.run')
-    if (fs.existsSync(linuxInstaller)) {
-      extraResources.push({ from: linuxInstaller, to: 'kiloray-linux.run' })
-    }
 
     const stageOut = path.join(stage, 'out')
     const config = {

@@ -4,7 +4,7 @@
   "bin": {
     "kiloray": "bin/kiloray"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "KILORAY（千曜）— 一机万象。",
   "main": "electron/main.cjs",

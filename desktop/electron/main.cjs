@@ -8,7 +8,6 @@ const net = require('node:net')
 
 app.setName('KILORAY')
 const iconPath = path.join(__dirname, '..', 'dist', 'brand', 'kiloray-icon.png')
-const linuxInstaller = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '../artifacts/linux'), 'kiloray-linux.run')
 let profile
 try {
   profile = require('./profile.cjs').locateProfile(app.getPath('userData'),
@@ -157,7 +156,6 @@ function createMainWindow() {
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 14, y: 14 },
     webPreferences: {
-      additionalArguments: fs.existsSync(linuxInstaller) ? ['--kiloray-linux-installer'] : [],
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
@@ -357,7 +355,7 @@ ipcMain.handle('proxy:probeTcp', (_ev, { host, port, timeoutMs = 4000 }) => {
 
 if (primaryInstance) app.whenReady().then(async () => {
   remoteHosts = require('./remote-hosts.cjs').registerRemoteHosts({
-    app, ipcMain, safeStorage: require('electron').safeStorage, dialog, appUrl,
+    app, ipcMain, safeStorage: require('electron').safeStorage, dialog, shell, appUrl,
     getMainWindow: () => mainWindow, getPhones: () => phoneWindows.values()
   })
   if (enrollHosts) {

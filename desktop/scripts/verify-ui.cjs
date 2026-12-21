@@ -40,10 +40,12 @@ const errors = []
 const pairedHost = { nodeId: '0123456789abcdef0123456789abcdef', port: 17443, name: 'server.example' }
 const alias = pairedHost.nodeId + '.kiloray.invalid'
 let persisted, pairedBackup
-let finishInstaller, installerSaves = 0
+let finishInstaller, installerOpens = 0
 ipcMain.handle('ui-test:installer', () => {
-  installerSaves++
-  return new Promise(resolve => { finishInstaller = saved => resolve({ saved }) })
+  installerOpens++
+  return new Promise((resolve, reject) => {
+    finishInstaller = opened => opened ? resolve() : reject(Error('fixture: browser unavailable'))
+  })
 })
 ipcMain.handle('ui-test:pair', (_, code) => {
   if (code !== 'kiloray1.offline-fixture') return null
@@ -938,17 +940,18 @@ app.whenReady().then(async () => {
     await wait("document.querySelector('form.modal .installer:disabled')")
     await click('form.modal .installer')
     for (let i = 0; i < 50 && !finishInstaller; i++) await new Promise(resolve => setTimeout(resolve, 25))
-    check('Installer picker is single-flight and cannot submit a pairing', installerSaves === 1 &&
+    check('GitHub download is single-flight and cannot submit a pairing', installerOpens === 1 &&
       await evaluate("document.querySelector('form.modal .primary').disabled && document.querySelector('form.modal .primary').textContent.trim() === '配对'"))
     finishInstaller(false)
     finishInstaller = null
     await wait("document.querySelector('form.modal .installer:enabled') && document.activeElement.id === 'pairing-code'")
-    check('Canceling the installer preserves the pairing field', await evaluate("document.activeElement.value === 'kiloray1.invalid' && !document.querySelector('form.modal [role=alert]')"))
+    check('Browser launch failure preserves the pairing field', await evaluate("document.activeElement.value === 'kiloray1.invalid' && document.querySelector('form.modal [role=alert]')?.textContent.includes('GitHub')"))
     await click('form.modal .installer')
     for (let i = 0; i < 50 && !finishInstaller; i++) await new Promise(resolve => setTimeout(resolve, 25))
     finishInstaller(true)
-    await wait("document.querySelector('form.modal .installer')?.textContent.includes('已保存')")
-    check('Saving the installer leaves the pairing dialog ready', installerSaves === 2 && await evaluate("document.activeElement.id === 'pairing-code' && !document.querySelector('form.modal .primary').disabled"))
+    await wait("document.querySelector('form.modal .installer:enabled') && document.activeElement.id === 'pairing-code'")
+    check('Opening GitHub leaves the pairing dialog ready', installerOpens === 2 &&
+      await evaluate("document.querySelector('form.modal .installer').textContent.includes('GitHub') && !document.querySelector('form.modal [role=alert]') && !document.querySelector('form.modal .primary').disabled"))
     await click('form.modal .primary')
     await wait("document.querySelector('form.modal [role=alert]') && !document.querySelector('#pairing-code').value")
     check('Failed pairing clears the field and leaves the original host intact',

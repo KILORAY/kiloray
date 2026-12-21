@@ -22,7 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.1** · 주력 플랫폼은 Android입니다. iOS는 실험적으로 지원합니다.
+**KILORAY 1.0.2** · 주력 플랫폼은 Android입니다. iOS는 실험적으로 지원합니다.
+
+이번 버전에서는 레시피 파일을 직접 열고 다이제스트로 지정한 기본 이미지를 가져올 수 있습니다. 호스팅 플러그인의 라이선스도 앱에서 확인할 수 있습니다. Linux 호스트의 가상 Wi-Fi는 필요한 경우 `--with-virtual-wifi`로 켜세요.
 
 **비즈니스 문의** · Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -31,7 +33,7 @@
 | 첫 Android 기기 설정하기 | [빠른 시작](#빠른-시작) · [호스트 요구 사항과 설치 옵션](../../deploy/linux/README.md) |
 | 코드를 작성하지 않고 여러 기기에서 같은 작업 실행하기 | [첫 워크플로 실행](#첫-워크플로-실행) · [데스크톱 앱 사용법](../../desktop/README.md) |
 | 마켓에 로그인하고 여러 기기에서 플러그인 실행 | [호스팅 플러그인](#데스크톱-앱에서-호스팅-플러그인-실행) · [마켓 계정](https://o0o0o0o0o0o0.xyz/creator) |
-| 새 기기의 기본 앱과 홈 화면, 설정 통일하기 | [이미지 맞춤 설정](../../desktop/docs/images.md) · [Android 기본 이미지](../../resources/redroid-images.json) |
+| 새 기기의 기본 앱과 홈 화면, 설정 통일하기 | [이미지 레시피 가져오기](#이미지-레시피-가져오기) · [이미지 맞춤 설정](../../desktop/docs/images.md) · [Android 기본 이미지](../../resources/redroid-images.json) |
 | 설치하고 배포할 수 있는 플러그인 만들기 | [오프라인 예제](#플러그인-개발-및-설치) · [SDK](../../plugin-sdk/README.md) · [플러그인 사양](../../plugin-standard/README.md) |
 | 프로젝트 빌드 및 디버깅 | [소스에서 빌드](#소스에서-빌드) · [테스트 및 릴리스](#테스트-및-릴리스) |
 
@@ -43,7 +45,7 @@
 | 기기 및 화면 전송 | ReDroid, 맞춤 이미지, 복제, 백업, 화면 미러링 및 입력 제어를 지원합니다. | iDroid 컨테이너, 화면 미러링, 전원을 끈 기기의 스냅샷 및 복제를 지원합니다. 스냅샷에는 실행 중인 메모리 내용이 포함되지 않습니다. H.264 스트리밍에는 libx264를 지원하는 FFmpeg가 필요합니다. |
 | 자동화 | 시각적 워크플로, 화면의 UI 요소 선택, JavaScript 및 서명된 플러그인을 지원합니다. | 호환되는 스크립트와 플러그인에서 좌표 탭, 스와이프, 일부 시스템 키 입력 및 화면 변화 감지를 사용할 수 있습니다. UI 요소 트리와 시각적 워크플로는 아직 지원하지 않습니다. |
 
-처음 설치할 때는 기본적으로 Android 16을 준비합니다. 이미지 레시피를 사용하기 전에 대상 호스트에 레시피와 버전 및 아키텍처가 일치하는 [기본 이미지](../../deploy/linux/README.md#选择-android-版本)를 준비하세요. x86_64 호스트에서는 Android 16의 ARM64 앱 바이너리 변환 기능을 시험해 볼 수 있습니다. 호환성은 앱과 이미지에 따라 다릅니다. 변환 기능은 Android 앱에만 적용됩니다. iOS를 사용하려면 먼저 [iOS 호스트 요구 사항](../../deploy/linux/README.md#ios-实验性容器)을 확인하세요.
+처음 설치할 때는 기본적으로 Android 16을 준비합니다. x86_64 호스트에서는 Android 16의 ARM64 앱 바이너리 변환 기능을 시험해 볼 수 있습니다. 호환성은 앱과 이미지에 따라 다릅니다. 변환 기능은 Android 앱에만 적용됩니다. iOS를 사용하려면 먼저 [iOS 호스트 요구 사항](../../deploy/linux/README.md#ios-实验性容器)을 확인하세요.
 
 ## 빠른 시작
 
@@ -56,7 +58,7 @@ Ubuntu 24.04 전용 호스트를 권장합니다. root 권한과 systemd, Docker
 | 파일 | 용도 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Apple Silicon 탑재 Mac용 데스크톱 앱입니다. 임시 서명을 사용하며 Apple 공증을 받지 않았습니다. |
-| `KILORAY-1.0.1-win-x64-setup.exe` | Windows x64용 데스크톱 앱 설치 프로그램입니다. 서명되지 않았으므로 실행하기 전에 SHA-256 해시를 확인하세요. |
+| `KILORAY-1.0.2-win-x64-setup.exe` | Windows x64용 데스크톱 앱 설치 프로그램입니다. 서명되지 않았으므로 실행하기 전에 SHA-256 해시를 확인하세요. |
 | `kiloray-linux.run` | x86_64 및 ARM64용 Linux 설치 프로그램입니다. 온라인으로 설치하거나 대상 호스트에 복사해 직접 설치할 수 있습니다. |
 | `KILORAY-source.tar.gz` | 로컬 개발용 소스 코드와 SDK입니다. 직접 빌드하려면 [Windows 빌드 안내](../../desktop/README.md#可选的-windows-构建)를 참조하세요. |
 
@@ -70,7 +72,7 @@ Ubuntu 24.04 전용 호스트를 권장합니다. root 권한과 systemd, Docker
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-root로 로그인했다면 `sudo`를 생략하세요. 환경만 확인하려면 명령 끝에 `--check`를 추가하세요. 수동 설치에는 GitHub의 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run) 파일과 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.1/kiloray-linux.run.sha256) 파일이 필요합니다.
+root로 로그인했다면 `sudo`를 생략하세요. 환경만 확인하려면 명령 끝에 `--check`를 추가하세요. 수동 설치에는 GitHub의 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) 파일과 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256) 파일이 필요합니다.
 
 <details>
 <summary>직접 검증하고 설치하기</summary>
@@ -103,14 +105,20 @@ sudo kiloray pair
 
 ## 데스크톱 앱에서 호스팅 플러그인 실행
 
-마켓 이용자와 개발자는 같은 계정을 사용합니다. 초대제로 운영되는 동안 가입하려면 유효한 초대 코드가 필요합니다.
+마켓 사용자와 개발자는 같은 계정을 사용합니다. 가입하려면 유효 기간이 남은 초대 코드가 필요합니다. 호스트를 페어링하기 전에도 마켓을 둘러볼 수 있으며 앱과 호스트를 설치할 때는 초대 코드가 필요하지 않습니다.
 
 1. [개발자 센터](https://o0o0o0o0o0o0.xyz/creator)의 안내에 따라 가입하세요. 데스크톱 앱에서 **플러그인 → 호스팅 플러그인**을 열고 오른쪽 상단의 **마켓 로그인**을 클릭하세요.
-2. 플러그인을 선택하고 게시자, 버전, 권한을 확인하세요. 무료 플러그인은 **무료로 받기**를 눌러 라이선스를 받을 수 있습니다. 마켓 계정과 호스트 페어링은 별도로 관리되므로 호스트를 추가하기 전에도 마켓을 둘러볼 수 있습니다.
-3. 실행 중인 클라우드폰을 선택하고 매개변수를 설정하세요. 이번 실행에 허용할 기기 권한을 확인하고 **바로 실행**을 클릭하세요. 앱이 라이선스의 동시 실행 한도에 맞춰 기기를 나누어 처리합니다. 한 번에 최대 4대까지 실행되며 실행 코드를 직접 입력할 필요가 없습니다.
+2. 게시자, 버전, 권한을 확인하세요. 무료 플러그인은 **무료로 받기**를 선택하세요. 그 외에는 **라이선스 보기**를 눌러 공식 사이트로 이동하세요. 라이선스를 받은 후 앱에서 **마켓 새로 고침**을 누르고 **라이선스 보유** 표시를 확인하세요.
+3. 기기를 조작하는 경우 페어링된 온라인 호스트에서 실행 중인 클라우드폰을 선택하고 **이번만 허용**을 체크하세요. 기기가 필요 없는 플러그인은 안내가 표시되면 운영 체제를 선택하세요. 매개변수를 설정하고 **바로 실행**을 누르세요. 실행 코드는 필요하지 않습니다. 라이선스 한도에 따라 한 번에 최대 4대씩 처리합니다.
 4. 기기별 진행 상황, 경과 시간 및 결과를 확인하세요. 매개변수와 허용한 기기 작업의 결과가 호스팅 서비스로 전송되므로 비밀번호나 비밀 키를 입력하지 마세요. 완료 후 마켓에서 로그아웃할 수 있습니다. 데스크톱 앱을 종료해도 이 컴퓨터의 로그인 상태가 초기화됩니다.
 
 서명된 오프라인 플러그인은 **플러그인 → 로컬 플러그인**에서 설치하고 실행할 수 있습니다.
+
+## 이미지 레시피 가져오기
+
+[개발자 가이드](https://o0o0o0o0o0o0.xyz/developers)에서 `kiloray.json`을 다운로드하세요. 대상 호스트를 선택하고 **시스템 이미지 → 이미지 맞춤 설정 → 레시피 열기**에서 파일을 선택하세요. APK나 배경화면이 포함된 경우 **빌드 키트 열기**에서 폴더 전체를 선택하세요.
+
+지정된 기본 이미지가 호스트에 없으면 **다운로드 및 가져오기**를 누르세요. 앱에서 다이제스트, Android 버전, 아키텍처를 확인합니다. 아키텍처가 다르면 호스트나 레시피를 변경하세요. 새 이미지 태그를 확인한 후 **빌드 및 가져오기**를 누르세요.
 
 ## 첫 워크플로 실행
 
@@ -152,11 +160,10 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 npm ci --ignore-scripts
 npm --prefix desktop ci
 npm --prefix desktop run build
-python3 -B deploy/linux/package.py
 npm --prefix desktop start
 ```
 
-Linux 설치 프로그램과 체크섬 파일은 `desktop/artifacts/linux/`에 생성됩니다. macOS에서는 Linux 설치 프로그램을 먼저 빌드한 다음 `npm --prefix desktop run package:mac`을 실행합니다. 생성된 `desktop/artifacts/KILORAY.app`에는 Linux 설치 프로그램이 포함됩니다. 일반 빌드에는 함께 제공되는 네이티브 구성 요소를 사용합니다. 이 구성 요소를 다시 빌드하려면 해당 Android 도구 모음이 필요합니다.
+macOS에서 `npm --prefix desktop run package:mac`을 실행하면 `desktop/artifacts/KILORAY.app`이 생성됩니다. Linux 설치 프로그램은 `python3 -B deploy/linux/package.py`로 별도 빌드하며 결과는 `desktop/artifacts/linux/`에 저장됩니다. 페어링 화면에서 GitHub Releases의 Linux 설치 프로그램을 다운로드할 수 있습니다. 일반 빌드에는 함께 제공되는 네이티브 구성 요소를 사용합니다. 다시 빌드하려면 해당 Android 도구 모음이 필요합니다.
 
 개발할 때는 [데스크톱 앱](../../desktop/), [호스트 서비스](../../server/), [도구](../../tools/), [테스트](../../tests/) 디렉터리를 참고하세요. `state/`와 `outputs/`는 그대로 유지하세요.
 
