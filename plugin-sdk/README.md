@@ -1,10 +1,57 @@
 # KILORAY 插件 SDK v1
 
-用 JavaScript 编写工作流或节点。在本机生成签名包，核对发布者与文件摘要，最后在离线样例设备中试运行。无需安装 npm 包，也无需连接云机。
+在桌面端把可视化工作流导出为插件，或用 JavaScript 编写工作流和节点。两种方式都在本地签名。发布前可以核对签名、检查权限，并用离线样例测试电量判断。
 
-## 跑通第一个插件
+## 在官网投稿
 
-在完整源码根目录运行，需要 Node.js 和 Python 3。以下示例在新目录中创建一次性测试密钥。正式发布请另行保管长期发布密钥，并备份私钥。
+从[开发者指南](https://o0o0o0o0o0o0.xyz/developers)下载开发包。解压后进入含有 `plugin-sdk` 和 `server` 的目录。开发包已包含流程编译器，使用 Node.js 22 和 Python 3.10 以上即可运行命令行示例。旧版桌面端如果没有导出按钮，可以先保存工作流 JSON，再使用下方的 `pack-flow`。
+
+1. 在[开发者中心](https://o0o0o0o0o0o0.xyz/creator)注册或登录。邀请开放期间，每个邀请码只能注册一次。在「账号安全」开启验证器并单独保存恢复码。
+2. 在[提交作品](https://o0o0o0o0o0o0.xyz/submit)上传签名包和匹配的公钥。选择公开下载时，接收人可以查看包内代码。希望由平台执行的插件，请从首次提交就选「平台托管」。已经下载出去的副本无法收回。
+3. 托管插件需填写授权方式和并发数。平台会保存并审核源码，核定价格和分成后才能提供授权。不要在源码、参数、返回值中放入账号、令牌、密钥或个人数据。设备动作、输入输出以及调用顺序对运行者可见。
+4. 在开发者中心跟踪审核结果、退回原因和结算记录。购买方在[托管插件](https://o0o0o0o0o0o0.xyz/store)查看授权、订单与剩余次数。关闭收款时只可新建免费订单。
+
+### 运行一次托管插件
+
+无设备权限的插件可直接从网页运行。要访问设备，请在网页核对权限、填写参数，生成五分钟有效的一次性运行码。在装有 KILORAY 的 Linux 主机上解压开发包，从开发包根目录执行
+
+```sh
+python3 -IB plugin-sdk/hosted.py
+```
+
+根据提示粘贴运行码，输入目标云机 ID，核对名称、发布者公钥指纹和设备权限后确认。运行码不可转交。主机只需要主动连接官网 HTTPS 和本机控制服务。执行器会将动作结果送回托管服务，读取控件时可能包含屏幕文字，请使用测试设备。按次授权在开始时消耗一次。执行中断不会自动重试，请检查云机再重新发起。设备权限未获批准时不要运行。
+
+## 在桌面端制作第一个插件
+
+1. 打开「自动化 → 工作流」。从「模板 → 导入 JSON 模板」选择[电量分支巡检](examples/battery-flow.flow.json)，检查步骤，点击「新建流程」。也可以直接编辑自己的工作流。
+2. 点击工具栏的「导出为插件」。窄窗口下按钮只显示包裹加号图标。核对名称、标识和版本号。标识至少三段，如 `org.example.power`。后续版本保持同一标识，递增版本号。
+3. 检查「运行参数」和「所需权限」。示例的 `power1` 可改名为「最低电量」，默认值为 30，只需读取电池。需要验证实际设备操作时，先在「实时画面」中选择一台测试云机，再点导出面板的「试跑」。这会把原始参数和编译后的流程发送到该云机所在的主机，按普通自动化任务执行。导出本身无需连接云机。
+4. 首次选择「创建签名私钥 → 签名并导出」。先选输出目录，再将 `KILORAY-private.pem` 单独保存到自己控制的本机目录，妥善备份。更新时选「使用已有私钥」，选择同一把 Ed25519 私钥。客户端不会记录密钥路径。
+5. 导出成功后，在 `<标识>-<版本号>/` 中核对 `.kplug` 和 `public.pem`。用下方 `check` 命令复核，或从「插件」页安装测试。点击「前往投稿」打开[官网投稿页](https://o0o0o0o0o0o0.xyz/submit)，按提示填写资料并选择这两个文件。按钮只打开网页，不会自动上传。**切勿上传私钥或整个工作目录。** 更多发布说明见[开发者指南](https://o0o0o0o0o0o0.xyz/developers)。
+
+可视化导出当前支持 Android 工作流。参数随节点自动生成，编号对应包含分支在内的节点顺序。电量阈值保留数值。输入文字、图集标题、文案和商店搜索词仅保留参数名，使用者须在运行前填写所有这些字段。权限覆盖各分支和条件判断。超过插件的参数、调用次数、等待时长或包体限制时，请拆分流程再导出。
+
+导出时不会包含所选云机和本机节点 ID。包里的应用名、包名、日志、控件条件和参数标签仍可读，发布前请移除敏感内容。可编辑的 `.flow.json` 会保留原始输入文字，适合自己保存和再次编辑。
+
+## 用命令行打包可视化流程
+
+下载的开发包已包含 `desktop/dist/workflow-runtime.cjs`，请跳过前两条命令。使用完整源码时需先联网安装依赖并构建。示例只用临时密钥。
+
+```sh
+npm --prefix desktop ci
+npm --prefix desktop run build
+work="$(mktemp -d)"
+node plugin-sdk/cli.cjs keygen "$work/private.pem" "$work/public.pem"
+node plugin-sdk/cli.cjs pack-flow plugin-sdk/examples/battery-flow.flow.json org.example.power 1.0.0 "$work/private.pem" "$work/power.kplug"
+node plugin-sdk/cli.cjs check "$work/power.kplug" "$work/public.pem"
+node plugin-sdk/cli.cjs test "$work/power.kplug" "$work/public.pem" --params '{"power1":90}'
+```
+
+离线样例电量为 82%，阈值为 90% 时走「电量不足」分支。输出中的 `result: true` 表示流程顺利结束。若将阈值设为 101，宿主会拒绝越界参数。命令行与桌面端使用同一套流程编译器。
+
+## 用 JavaScript 编写插件
+
+在完整源码根目录运行，需要 Node.js 和 Python 3，无需额外安装 npm 包。以下示例在新目录中创建一次性测试密钥。正式发布请另行保管长期发布密钥，并备份私钥。
 
 ```sh
 work="$(mktemp -d)"
@@ -37,6 +84,7 @@ node plugin-sdk/cli.cjs test "$work/platform.kplug" "$work/public.pem"
 | `keygen <private.pem> <public.pem>` | 生成 Ed25519 PKCS#8 私钥和 SPKI 公钥，均为 PEM。POSIX 创建权限为 `0600`。输出公钥文件指纹。 |
 | `init <dir>` | 复制电量巡检示例到新目录。正式发布前修改 `id`、名称和版本号。 |
 | `pack <dir> <private.pem> <output.kplug>` | 只打包目录下的 `manifest.json` 和 `main.js`，验证清单并签名。 |
+| `pack-flow <file.flow.json> <id> <version> <private.pem> <output.kplug>` | 从可视化模板生成参数、权限和限额，使用模板标题作为插件名称。需要先构建桌面端。 |
 | `check <file.kplug> <public.pem>` | 校验包格式、签名和清单。不会运行插件，也不验证业务逻辑。 |
 | `test <file.kplug> <public.pem> [--params '<JSON>']` | 在临时目录安装到独立的 Automation 实例中，以清单首个平台运行。使用真实 QuickJS、参数校验、动作权限与运行限额，设备数据由样例提供。退出时清理临时实例。 |
 
@@ -68,11 +116,12 @@ return { level, ok: level >= params.min }
 
 ## 离线回归
 
-在项目根目录运行。第一条命令验证 SDK，第二条命令验证主机的[清单校验](../server/plugin_format.py)、[插件注册与授权](../server/plugin_registry.py)和执行流程。
+以下回归测试适用于完整仓库，请在项目根目录运行。第一条命令验证 SDK，第二条命令验证主机的[清单校验](../server/plugin_format.py)、[插件注册与授权](../server/plugin_registry.py)和执行流程。第三条命令验证桌面端编译、签名和密钥复用，需要先安装桌面端依赖。
 
 ```sh
 node --test plugin-sdk/test_sdk.cjs
 python3 -B -m unittest tests.test_plugin_format tests.test_plugin_runtime
+node --test desktop/scripts/workflow-publisher.test.cjs
 ```
 
 测试使用临时密钥，覆盖文件保护、包篡改、参数与权限拒绝、运行预算、真实 QuickJS 执行及已完成步骤恢复。无需真实设备。

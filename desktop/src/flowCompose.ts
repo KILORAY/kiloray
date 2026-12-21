@@ -165,7 +165,7 @@ if(expected<0){
 }
 `
 
-export function composeCommand(kind: ComposeKind, app: string, value: string, seconds = 60): string {
+export function composeCommand(kind: ComposeKind, app: string, value: string, seconds = 60, parameter?: string): string {
   if (typeof app !== 'string' || !Object.hasOwn(profiles, app)) throw Error('请选择支持的图文平台')
   if (typeof value !== 'string') throw Error('请填写文字')
   const base = 'const profile=' + JSON.stringify(profiles[app as keyof typeof profiles]) + inspect
@@ -186,7 +186,7 @@ export function composeCommand(kind: ComposeKind, app: string, value: string, se
         throw Error('请输入文案，最多 255 个字符，部分表情占两个字符')
       const literal = JSON.stringify(value).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
       const field = title ? 'const key="title",name="标题",' : 'const key="field",name="文案",'
-      return base + selectNode + draft + field + 'wanted=' + literal + write
+      return base + selectNode + draft + field + 'wanted=' + (parameter ? 'params[' + JSON.stringify(parameter) + ']' : literal) + write
     }
     case 'composeCheck': {
       const label = value.trim().toLowerCase()

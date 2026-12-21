@@ -517,11 +517,23 @@ class AndroidAPI(InputOps, AppOps, ContentOps, SystemOps, UiOps, WorkflowOps, Ai
                               'is_file': 'regular' in kind, 'size': int(size), 'last_modified': int(modified) * 1000})
             return {'path': directory, 'count': len(files), 'files': files}
         if operation == 'battery/get':
-            text = self.text(identity, 'dumpsys battery')
-            values = {key: value.strip() for key, value in re.findall(r'^\s*([A-Za-z ]+):\s*(.*?)$', text, re.M)}
-            parsed = {key.replace(' ', '_').lower(): int(value) if re.fullmatch(r'-?\d+', value) else
-                      value == 'true' if value in ('true', 'false') else value for key, value in values.items()}
-            parsed['plugged'] = (1 if parsed.get('ac_powered') else 0) | (2 if parsed.get('usb_powered') else 0) | (4 if parsed.get('wireless_powered') else 0)
+            parsed = {}
+            # A header or empty reading must never consume the next line.
+            for line in self.text(identity, 'dumpsys battery').splitlines():
+                key, _, value = line.partition(':')
+                key, value = key.strip(), value.strip()
+                if not value or not re.fullmatch(r'[A-Za-z ]+', key):
+                    continue
+                if re.fullmatch(r'-?\d+', value):
+                    value = int(value)
+                elif value in ('true', 'false'):
+                    value = value == 'true'
+                parsed[key.replace(' ', '_').lower()] = value
+            sources = (('ac_powered', 1), ('usb_powered', 2), ('wireless_powered', 4))
+            plugged = sum(bit for source, bit in sources if parsed.get(source) is True)
+            # Only report unplugged when every supported source is explicitly off.
+            if plugged or all(parsed.get(source) is False for source, _ in sources):
+                parsed['plugged'] = plugged
             return parsed
         if operation == 'battery/set':
             values = body.get('battery', body)

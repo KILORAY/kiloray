@@ -144,6 +144,7 @@ async function inspect(host: HostRecord): Promise<Reading> {
       framework_watchdog: hb.data?.framework_watchdog,
       automation_version: hb.data?.automation_version,
       plugin_sdk_version: hb.data?.plugin_sdk_version,
+      hosted_sdk_version: hb.data?.hosted_sdk_version,
       auto_recovery_version: hb.data?.auto_recovery_version,
       gms_bundle_version: hb.data?.gms_bundle_version,
       gms_x86_base: hb.data?.gms_x86_base,

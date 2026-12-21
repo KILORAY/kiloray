@@ -489,7 +489,7 @@ function reconcile(x: Attempt) {
 function showResults() {
   nextTick(() => document.querySelector('.studio .results')?.scrollIntoView({ block: 'nearest' }))
 }
-function run(one: boolean, flow?: {name:string; source:string; devices:DeviceItem[]}) {
+function run(one: boolean, flow?: {name:string; source:string; devices:DeviceItem[]; params?:Record<string,unknown>}) {
   guarded(async () => {
     const list = flow?.devices ?? (one && sample.value ? [sample.value] : targets.value)
     if (flow) expanded.value = false
@@ -508,7 +508,7 @@ function run(one: boolean, flow?: {name:string; source:string; devices:DeviceIte
             limit: limit.value,
             name: flow ? flow.name.trim() || '未命名流程' : title.value,
             source: text,
-            params: flow ? {} : parse(params.value),
+            params: flow ? flow.params ?? {} : parse(params.value),
             overrides: custom,
           },
         },

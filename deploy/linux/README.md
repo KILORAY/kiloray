@@ -14,6 +14,22 @@
 
 **请在部署前安排维护时间。** Android 容器使用特权模式。安装器可通过 apt 或 dnf 补充依赖，加载网络及设备模块，尝试设置虚拟无线网络。若镜像仓库无法直连且尚未设置镜像加速源，安装器可能写入 `/etc/docker/daemon.json` 并重启 Docker。这会影响同机其他容器。请事先审查[安装脚本](installer.py)并备份主机配置。
 
+## 在线安装或升级
+
+登录目标 Linux 服务器，使用官网安装入口。安装器会校验 Linux 包的 SHA-256。需要 curl、Bash 和 sha256sum。
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
+```
+
+也可以使用可公开访问的 GitHub Release。
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
+```
+
+以 root 运行时省略 sudo。在命令最后追加 `--check` 可以先验证环境。首次安装可交互选择局域网地址，或在末尾传入 `--host` 和主机地址。省略地址并直接回车将只启用本机服务。安装后执行 `sudo kiloray pair` 查看配对码。升级前请暂停正在运行的任务。
+
 ## 生成安装包
 
 在开发机的项目根目录执行以下命令。第一条命令在临时目录测试安装器和插件命令行，第二条命令生成安装包。
@@ -21,7 +37,10 @@
 ```sh
 python3 -B -m unittest deploy.linux.test_installer deploy.linux.test_plugin_cli
 python3 -B deploy/linux/package.py
+bash deploy/linux/bootstrap.sh --build v1.0.1
 ```
+
+发布时将版本标签替换为所用 Release 标签。将生成的 `bootstrap.sh` 和 `kiloray-linux.run` 放在同一个 Release 中。
 
 [打包器](package.py)按清单从 [server/](../../server/) 和 [tools/](../../tools/) 读取运行所需的 Python 文件。安装到 Linux 后，这些文件仍直接位于版本目录下。升级时无需手动移动文件或修改服务路径。
 

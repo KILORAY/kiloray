@@ -101,14 +101,20 @@ function validateManifest(m: PluginManifest) {
     /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,}$/.test(m.id))
   ensure(typeof m.version === 'string' && m.version.length <= 64 && /^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(m.version))
   ensure(m.kind === 'node' || m.kind === 'workflow')
+  ensure(m.limits && Object.keys(m.limits).length === 2 && Number.isInteger(m.limits.timeoutMs) &&
+    m.limits.timeoutMs >= 500 && m.limits.timeoutMs <= 120000 && Number.isInteger(m.limits.maxCalls) &&
+    m.limits.maxCalls >= 1 && m.limits.maxCalls <= 256)
+  validatePluginControls(m)
+}
+
+type PluginControls = Pick<PluginManifest, 'platforms' | 'permissions' | 'inputs'>
+
+export function validatePluginControls(m: PluginControls) {
   ensure(Array.isArray(m.platforms) && m.platforms.length && new Set(m.platforms).size === m.platforms.length &&
     m.platforms.every(p => p === 'android' || p === 'ios'))
   ensure(Array.isArray(m.permissions) && new Set(m.permissions).size === m.permissions.length &&
     m.permissions.every(p => typeof p === 'string' && has(permissionLabels, p) &&
       (!m.platforms.includes('ios') || ['screen.hash', 'input.touch', 'input.key'].includes(p))), '插件声明了不支持的权限')
-  ensure(m.limits && Object.keys(m.limits).length === 2 && Number.isInteger(m.limits.timeoutMs) &&
-    m.limits.timeoutMs >= 500 && m.limits.timeoutMs <= 120000 && Number.isInteger(m.limits.maxCalls) &&
-    m.limits.maxCalls >= 1 && m.limits.maxCalls <= 256)
   ensure(isObject(m.inputs) && Object.keys(m.inputs).length <= 32)
   for (const [key, spec] of Object.entries(m.inputs)) {
     ensure(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(key) && !(key in Object.prototype) && key !== 'prototype')
@@ -120,11 +126,21 @@ function validateManifest(m: PluginManifest) {
 
 export function pluginDefaults(m: PluginManifest): PluginParams {
   validateManifest(m)
+  return inputDefaults(m)
+}
+
+function inputDefaults(m: PluginControls): PluginParams {
   return Object.fromEntries(Object.entries(m.inputs).map(([key, spec]) => [key, spec.default]))
 }
 
 export function parsePluginParams(m: PluginManifest, values: Record<string, unknown>): PluginParams {
-  const result = pluginDefaults(m)
+  validateManifest(m)
+  return parseControlValues(m, values)
+}
+
+export function parseControlValues(m: PluginControls, values: Record<string, unknown>): PluginParams {
+  validatePluginControls(m)
+  const result = inputDefaults(m)
   ensure(isObject(values) && Object.keys(values).every(k => has(m.inputs, k)), '运行参数包含未声明的字段')
   for (const [key, value] of Object.entries(values)) result[key] = parseField(m.inputs[key], value, true)
   // Python compact() on the host uses ASCII-escaped JSON, including both UTF-16 units of astral text.

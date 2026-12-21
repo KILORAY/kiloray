@@ -80,6 +80,7 @@ class Automation:
         self.lock = threading.RLock()
         self.wake = threading.Event()
         self.active = {}
+        self.hosted = None
         self.batches = {}
         self.db = sqlite3.connect(api.state / "automation.sqlite", check_same_thread=False)
         os.chmod(api.state / "automation.sqlite", 0o600)
@@ -135,6 +136,13 @@ class Automation:
     def request(self, data):
         op = data.get("op")
         key = data.get("id")
+        if isinstance(op, str) and op.startswith("hosted."):
+            # The standalone offline SDK uses this queue without host-only modules.
+            with self.lock:
+                if self.hosted is None:
+                    from hosted_jobs import HostedJobs
+                    self.hosted = HostedJobs(self, _plugin_device_lock)
+            return self.hosted.request(data)
         pin = None
         if isinstance(op, str) and op.startswith("plugin."):
             try:

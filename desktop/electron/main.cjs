@@ -307,6 +307,15 @@ ipcMain.handle('phone:broadcastControl', (ev, payload) => {
   }
   return { sent }
 })
+ipcMain.handle('workflow:export-plugin', (event, request, mode) => {
+  const win = mainWindow
+  const trusted = () => win && !win.isDestroyed() && win === mainWindow &&
+    event.sender === win.webContents && event.senderFrame === event.sender.mainFrame &&
+    (event.senderFrame.url === appUrl('/automation') || event.senderFrame.url.startsWith(appUrl('/automation?')))
+  if (!trusted()) throw Error('仅自动化主窗口可导出插件')
+  return require('./workflow-publisher.cjs').publish({ win, trusted, dialog, shell, t: menuText }, request, mode)
+})
+
 ipcMain.handle('dialog:pickFile', async (_ev, opts) => {
   const res = await dialog.showOpenDialog({
     properties: opts?.multi ? ['openFile', 'multiSelections'] : ['openFile'],
@@ -361,6 +370,10 @@ if (primaryInstance) app.whenReady().then(async () => {
     }
   }
   await remoteHosts.restore(readStore().hosts || [])
+  const market = require('./market-ipc.cjs').registerMarket({
+    ipcMain, appUrl, getMainWindow: () => mainWindow, lookup: ip => remoteHosts.lookup(ip)
+  })
+  app.once('will-quit', market.shutdown)
   require('./local-services.cjs').registerLocalServices({ app, ipcMain, powerMonitor, getMainWindow: () => mainWindow, appUrl })
   screen.on('display-metrics-changed', (_ev, display, changed) => fitChangedDisplay(phoneWindows.values(), display, changed))
   if (process.platform === 'darwin' && !app.isPackaged && fs.existsSync(iconPath)) app.dock.setIcon(iconPath)

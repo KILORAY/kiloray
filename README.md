@@ -19,10 +19,10 @@
   <a href="https://o0o0o0o0o0o0.xyz/downloads">下载中心</a> ·
   <a href="https://o0o0o0o0o0o0.xyz/plugins">插件市场</a> ·
   <a href="https://o0o0o0o0o0o0.xyz/images">镜像市场</a> ·
-  <a href="https://github.com/KILORAY/kiloray/releases/tag/v1.0.0">GitHub Release</a>
+  <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0**　Android 是主要运行平台，iOS 支持仍处于实验阶段。
+**KILORAY 1.0.1**　Android 是主要运行平台，iOS 支持仍处于实验阶段。
 
 **商业合作**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -30,6 +30,7 @@
 | --- | --- |
 | 首次安装并打开一台 Android 云机 | [快速部署](#快速部署) · [主机条件与安装参数](deploy/linux/README.md) |
 | 无需写代码，给多台云机执行相同操作 | [第一次运行工作流](#第一次运行工作流) · [桌面操作手册](desktop/README.md) |
+| 登录市场，在一组云机运行插件 | [托管插件](#在桌面端运行托管插件) · [市场账号](https://o0o0o0o0o0o0.xyz/creator) |
 | 给新设备统一预装应用、桌面和配置 | [镜像定制](desktop/docs/images.md) · [Android 基础镜像](resources/redroid-images.json) |
 | 开发一个可以安装和分发的插件 | [离线示例](#插件开发与安装) · [SDK](plugin-sdk/README.md) · [插件规范](plugin-standard/README.md) |
 | 构建和调试项目 | [源码构建](#源码构建) · [验证与发行](#验证与发行) |
@@ -50,18 +51,36 @@
 
 建议用独立的 Ubuntu 24.04 主机。需要 root 权限、systemd、Docker 和可用的内核模块。Android 容器以特权模式运行。安装器可能安装依赖、加载模块并重启 Docker，已有业务的主机请先备份并安排维护窗口。
 
-从[GitHub Release](https://github.com/KILORAY/kiloray/releases/tag/v1.0.0)获取所需文件。
+从[GitHub Release](https://github.com/KILORAY/kiloray/releases/latest)获取所需文件。
 
 | 文件 | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | 适用于 Apple 芯片 Mac 的桌面客户端，使用临时签名，尚未经过 Apple 公证 |
-| `KILORAY-1.0.0-win-x64-setup.exe` | Windows x64 桌面安装程序。安装程序未签名，请先核对 SHA-256，再打开安装向导 |
-| `kiloray-linux.run` | 复制到目标 Linux 主机运行，兼容 x86_64 和 ARM64 |
+| `KILORAY-1.0.1-win-x64-setup.exe` | Windows x64 桌面安装程序。安装程序未签名，请先核对 SHA-256，再打开安装向导 |
+| `kiloray-linux.run` | Linux 安装器，支持 x86_64 和 ARM64，可直接在线安装 |
 | `KILORAY-source.tar.gz` | 本地开发用的源码与 SDK。自行打包可参考 [Windows 构建说明](desktop/README.md#可选的-windows-构建) |
 
 客户端默认跟随系统。在「设置 → 默认参数 → 界面语言」中可选择简体中文、繁体中文、英语、日语、韩语、西班牙语或巴西葡萄牙语。已打开的独立投屏窗口会同步切换，云机内部的语言设置保持不变。
 
-### 2. 在 Linux 上核对并安装
+### 2. 在 Linux 上安装
+
+在目标服务器的终端执行以下命令。在线安装器会下载安装包，核对固定版本的 SHA-256，再启动安装。首次运行时选客户端可以访问的局域网 IPv4。升级时会保留原有配对设置。
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
+```
+
+也可以在能够直接访问 GitHub Release 的服务器上执行
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
+```
+
+已登录 root 的服务器可以省略 `sudo`。仅检查环境时在命令末尾追加 `--check`。[下载中心](https://o0o0o0o0o0o0.xyz/downloads) 也提供 GitHub 下载源和离线安装包。
+
+<details>
+<summary>手动校验和安装</summary>
+
 
 在安装包所在目录执行第一条命令，逐字比对下载中心显示的 SHA-256。自行构建的安装包可使用同目录的 `.sha256` 文件验证。摘要不一致时停止安装。
 
@@ -77,7 +96,9 @@ sudo kiloray status
 sudo kiloray pair
 ```
 
-`status` 用于查看服务和 HTTPS 入口。`pair` 会显示完整的管理员配对码，请勿将它放入截图、日志、工单或 Git。需要无人值守部署时，见[安装选项和 SSH 部署](deploy/linux/README.md#安装选项)。
+</details>
+
+完成后执行 `sudo kiloray status` 查看服务和 HTTPS 入口，再用 `sudo kiloray pair` 获取配对码。配对码授予管理权限，请勿将它放入截图、日志、工单或 Git。需要无人值守部署时，见[安装选项和 SSH 部署](deploy/linux/README.md#安装选项)。
 
 ### 3. 配对，创建并验收第一台设备
 
@@ -86,6 +107,15 @@ sudo kiloray pair
 3. 打开独立窗口，进入系统设置、滚动列表并返回桌面。关闭窗口再打开，确认能恢复画面和触控。完成单台验收后再增加数量。
 
 默认管理和投屏使用 TCP 17443。UDP 7678 仅用于同网段发现。无需将内部 API 和 ADB 端口开放到公网。详见[配对与网络](deploy/linux/README.md#配对与网络)。
+
+## 在桌面端运行托管插件
+
+1. 在[开发者中心](https://o0o0o0o0o0o0.xyz/creator)按页面提示注册。桌面端打开「插件 → 托管插件」，点击右上角「登录市场」。
+2. 选择作品，核对作者、版本与权限。可直接获取免费授权。市场账号与主机配对分开管理，浏览市场无需添加主机。
+3. 选择已启动的云机，填写参数，确认本次设备权限后点击「一键运行」。客户端按授权并发数分批执行，单批最多同时执行 4 台。无需手动传递运行码。
+4. 查看每台设备的进度、耗时和结果。托管服务会接收参数和获准的设备操作回执，请勿提交密码或密钥。完成后可退出市场账号，退出客户端也会清除本地登录状态。
+
+已签名的离线插件仍可在「插件 → 本地插件」中安装和运行。
 
 ## 第一次运行工作流
 
@@ -117,7 +147,7 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 
 离线样例电量固定为 82%，预期 `result` 包含 `{"level":82,"ok":false}`。这表示脚本运行成功，电量低于阈值。
 
-在真实设备上运行前，由管理员在目标主机上[核对并信任发布者](docs/plugins.md#2-目标主机信任发布者)。打开「插件」，选择主机，点击「安装插件」。选择已签名的插件包，输入已核对的发布者公钥指纹，点击「验签并安装」。运行前检查版本、设备、参数和本次权限。签名用于核对签名密钥与包内容完整性，插件行为需要单独验收。请勿分发私钥。
+在真实设备上运行前，由管理员在目标主机上[核对并信任发布者](docs/plugins.md#2-目标主机信任发布者)。打开「插件 → 本地插件」，选择主机，点击「安装插件」。选择已签名的插件包，输入已核对的发布者公钥指纹，点击「验签并安装」。运行前检查版本、设备、参数和本次权限。签名用于核对签名密钥与包内容完整性，插件行为需要单独验收。请勿分发私钥。
 
 ## 源码构建
 

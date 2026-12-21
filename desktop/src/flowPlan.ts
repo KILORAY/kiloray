@@ -85,7 +85,8 @@ export function summary(s:Action){
   if(s.kind==='sleep')return s.seconds+' 秒'
   return (s.label||s.value)+(s.when==='always'?'':' · 有条件')+(s.repeat>1?' ×'+s.repeat:'')
 }
-export function compile(plan:Plan) {
+// Bind only generated parameter keys. Literal values and selectors stay JSON-encoded.
+export function compile(plan:Plan, bindings?: ReadonlyMap<Action, string>) {
   if(!plan.title.trim()) throw Error('请给流程起个名字')
   if([...plan.title.trim()].length>80) throw Error('流程名称最多 80 个字符')
   if(!plan.steps.length) throw Error('先添加一个节点')
@@ -112,7 +113,8 @@ export function compile(plan:Plan) {
       }
       if(s.kind==='input'&&[...s.value].length>2000)fail('最多输入 2000 个字符')
       const target=JSON.stringify(s.selector || s.value)
-      const text=JSON.stringify(s.value)
+      const parameter=bindings?.get(s)
+      const text=parameter ? 'params['+JSON.stringify(parameter)+']' : JSON.stringify(s.value)
       const ms=Math.round(s.seconds*1000)
       if(s.kind==='loop') {
         if(!s.yes?.length) return fail('请添加循环动作')
@@ -131,7 +133,7 @@ export function compile(plan:Plan) {
           seen:'(await readPage()).has('+target+')',
           absent:'!(await readPage()).has('+target+')',
           contains:'(await readPage()).nodes.some(n => [n.text,n.content_desc].some(v=>v&&v.includes('+text+')))',
-          power:'(await battery()).level>='+Number(s.value)
+          power:'(await battery()).level>='+(parameter ? text : Number(s.value))
         }[s.rule]
         const yes=sequence(s.yes||[],depth+1,suffix),no=sequence(s.no||[],depth+1,suffix)
         cost+=1+Math.max(yes.cost,no.cost)
@@ -157,8 +159,8 @@ export function compile(plan:Plan) {
         if(s.repeat!==1||suffix) fail('需要人工核对，请移出循环并设为单次执行')
         if(!['composeTitle','composeText','composeCheck','storeFill'].includes(s.kind)&&s.value!=='')fail('该节点不接受文字参数')
         try {
-          if(s.kind==='storeFocus'||s.kind==='storeFill') body=storeCommand(s.kind,s.value)
-          else body=composeCommand(s.kind,s.app||'',s.value,s.seconds)
+          if(s.kind==='storeFocus'||s.kind==='storeFill') body=storeCommand(s.kind,s.value,parameter)
+          else body=composeCommand(s.kind,s.app||'',s.value,s.seconds,parameter)
         } catch(e) { return fail((e as Error).message) }
       }
       if(!body) return fail('当前 Android 自动化不支持此动作')

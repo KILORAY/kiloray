@@ -427,6 +427,7 @@ class Gateway:
             result = self.call(path)
             if result.get('code') == 200:
                 result['data'].update(automation_version=int(hasattr(self.android, 'automation')), commit_id='kiloray',
+                    hosted_sdk_version=int(hasattr(getattr(self.android, 'automation', None), 'hosted')),
                     plugin_sdk_version=int(hasattr(getattr(self.android, 'automation', None), 'plugins')),
                     image_upload_limit_mib=image_upload_limit_mib(host),
                     image_recipe_version=1, gms_bundle_version=1, gms_x86_base=X86_BASE,

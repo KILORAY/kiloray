@@ -14,6 +14,7 @@ const usage = [
   'node plugin-sdk/cli.cjs keygen <private.pem> <public.pem>',
   'node plugin-sdk/cli.cjs init <dir>',
   'node plugin-sdk/cli.cjs pack <dir> <private.pem> <output.kplug>',
+  'node plugin-sdk/cli.cjs pack-flow <file.flow.json> <id> <version> <private.pem> <output.kplug>',
   'node plugin-sdk/cli.cjs check <file.kplug> <public.pem>',
   'node plugin-sdk/cli.cjs test <file.kplug> <public.pem> [--params <JSON>]',
 ].join('\n')
@@ -104,6 +105,19 @@ except ValueError as exc:
 function pack(dir, privateFile, output) {
   const manifest = validate(utf8.decode(read(path.join(dir, 'manifest.json'), MAX_BUNDLE)), 'manifest')
   const source = utf8.decode(read(path.join(dir, 'main.js'), MAX_SOURCE))
+  writePackage(manifest, source, privateFile, output)
+}
+
+function packFlow(file, id, version, privateFile, output) {
+  const runtime = path.join(__dirname, '..', 'desktop', 'dist', 'workflow-runtime.cjs')
+  if (!fs.existsSync(runtime)) throw Error('请先运行 npm --prefix desktop run build')
+  const flow = utf8.decode(read(file, 128 * 1024))
+  const { manifest, source } = require(runtime).flowPlugin({ flow, id, version, name: JSON.parse(flow)?.title })
+  validate(JSON.stringify(manifest), 'manifest')
+  writePackage(manifest, source, privateFile, output)
+}
+
+function writePackage(manifest, source, privateFile, output) {
   if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(JSON.stringify({ manifest, source }))) {
     throw Error('清单或入口疑似包含私钥，已取消打包')
   }
@@ -132,7 +146,7 @@ function test(file, publicFile, params = '{}') {
 }
 
 const [command, ...args] = process.argv.slice(2)
-const commands = new Map([['keygen', keygen], ['init', init], ['pack', pack], ['check', check], ['test', test]])
+const commands = new Map([['keygen', keygen], ['init', init], ['pack', pack], ['pack-flow', packFlow], ['check', check], ['test', test]])
 try {
   const run = commands.get(command)
   if (run === test && args.length === 4 && args[2] === '--params') args.splice(2, 1)

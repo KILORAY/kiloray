@@ -70,13 +70,14 @@ if (nodes.some(n => n.class_name === edit)) {
 await focus(field)
 `
 
-export function storeCommand(kind: 'storeFocus' | 'storeFill', value: string): string {
+export function storeCommand(kind: 'storeFocus' | 'storeFill', value: string, parameter?: string): string {
   if (kind === 'storeFocus') return controls + locate
   if (kind !== 'storeFill') throw Error('未知商店动作')
   // SDK v1 may omit focused. Explicitly select the unique empty editor again.
   // Input is a single paste. Leave search submission to the user.
+  const literal = JSON.stringify(appName(value))
   return controls + String.raw`
-const query = ${JSON.stringify(appName(value))}
+const query = ${parameter ? 'params[' + JSON.stringify(parameter) + '].replace(/^ +| +$/g, "")' : literal}
 const field = await focus(editor(await page()))
 if (field.text !== query) {
   check(empty(field), '搜索框已有其他内容，请手动核对或清空')

@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('kilorayDesktop', {
+  market: (action, payload) => ipcRenderer.invoke('market:desktop', action, payload),
   pairRemote: (code, discovered) => ipcRenderer.invoke('remote:pair', code, discovered),
   ...(process.argv.includes('--kiloray-linux-installer') ? {
     saveLinuxInstaller: () => ipcRenderer.invoke('remote:installer')
@@ -21,6 +22,7 @@ contextBridge.exposeInMainWorld('kilorayDesktop', {
     ipcRenderer.on('app:command', handler)
     return () => ipcRenderer.removeListener('app:command', handler)
   },
+  exportWorkflowPlugin: (request, mode) => ipcRenderer.invoke('workflow:export-plugin', request, mode),
   pickRecipeFiles: (kind) => ipcRenderer.invoke('image:pick-recipe-files', kind),
   openImageRecipe: () => ipcRenderer.invoke('image:open-recipe'),
   exportImageRecipe: (recipe) => ipcRenderer.invoke('image:export-recipe', recipe),

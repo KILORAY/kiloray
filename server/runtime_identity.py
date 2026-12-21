@@ -14,7 +14,7 @@ COMPONENT_FILES = {
                 'runtime_paths.py', 'multipart_form.py'),
     'gateway': ('kiloray_gateway.py', 'host_resources.py', 'android_api.py', 'android_probe.py', 'legacy_api.py', 'gms_runtime.py', 'guest_network.py', 'camera_api.py', 'relay_control.py', 'image_defaults.py', 'proxy_api.py',
                 'distribution.py', 'ops_api.py', 'android_system.py', 'android_app.py', 'android_ai.py',
-                'android_content.py', 'android_input.py', 'android_ui.py', 'android_workflow.py', 'automation.py', 'automation_device.py',
+                'android_content.py', 'android_input.py', 'android_ui.py', 'android_workflow.py', 'automation.py', 'automation_device.py', 'hosted_jobs.py',
                 'automation-runner.cjs', 'project-root.cjs', 'plugin_format.py', 'plugin_registry.py', 'plugin-sdk/signature.cjs',
                 'resources/automation/quickjs.cjs', 'resources/automation/quickjs.wasm',
                 'resources/automation/LICENSE.quickjs', 'resources/automation/page-reader.dex', 'android_errors.py',

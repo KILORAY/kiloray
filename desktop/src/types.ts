@@ -149,6 +149,7 @@ export interface HostHealth {
   framework_watchdog?: boolean
   automation_version?: number
   plugin_sdk_version?: number
+  hosted_sdk_version?: number
   auto_recovery_version?: number
   gms_bundle_version?: number
   gms_x86_base?: string
@@ -183,11 +184,14 @@ interface TemplateApi {
 declare global {
   interface Window {
     kilorayDesktop?: {
+      market?: (action: string, payload?: object) => Promise<{ ok: true; value: unknown } | { ok: false; code: string }>
       templates?: TemplateApi
       onTemplateProgress?(listener: (done: number, total: number) => void): () => void
       onPhoneFocus?(cb: (key: string) => void): () => void
       setMenuLanguage?(code: string): void
       onAppCommand(cb: (command: string) => void): () => void
+      exportWorkflowPlugin?(request: import('./flowPlugin').FlowPluginRequest, mode: import('./flowPlugin').SigningMode):
+        Promise<import('./flowPlugin').PublishResult>
       pickRecipeFiles(kind: 'apk' | 'wallpaper' | 'overlay'): Promise<RecipeFile[]>
       openImageRecipe(): Promise<{ recipe: ImageRecipe; files: RecipeFile[] } | null>
       exportImageRecipe(recipe: ImageRecipe): Promise<{saved:boolean;path?:string}>

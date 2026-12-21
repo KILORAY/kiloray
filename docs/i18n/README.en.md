@@ -19,10 +19,10 @@
   <a href="https://o0o0o0o0o0o0.xyz/downloads">Downloads</a> ·
   <a href="https://o0o0o0o0o0o0.xyz/plugins">Plugin marketplace</a> ·
   <a href="https://o0o0o0o0o0o0.xyz/images">Image marketplace</a> ·
-  <a href="https://github.com/KILORAY/kiloray/releases/tag/v1.0.0">GitHub Release</a>
+  <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0** · Android is the primary platform. iOS support is experimental.
+**KILORAY 1.0.1** · Android is the primary platform. iOS support is experimental.
 
 **Business inquiries** · Contact [@KilorayQAQ](https://t.me/KilorayQAQ) on Telegram.
 
@@ -30,6 +30,7 @@
 | --- | --- |
 | Set up your first Android device | [Quick start](#quick-start) · [Host requirements and installer options](../../deploy/linux/README.md) |
 | Run the same actions on several devices without writing code | [Run your first workflow](#run-your-first-workflow) · [Desktop guide](../../desktop/README.md) |
+| Sign in to the marketplace and run a plugin on multiple devices | [Hosted plugins](#run-hosted-plugins-in-the-desktop-app) · [Marketplace account](https://o0o0o0o0o0o0.xyz/creator) |
 | Give new devices the same apps, home screen and settings | [Customize an image](../../desktop/docs/images.md) · [Android base images](../../resources/redroid-images.json) |
 | Build a plugin you can install and distribute | [Offline example](#develop-and-install-a-plugin) · [SDK](../../plugin-sdk/README.md) · [Plugin specification](../../plugin-standard/README.md) |
 | Build and debug the project | [Build from source](#build-from-source) · [Testing and releases](#testing-and-releases) |
@@ -50,18 +51,37 @@ The installer prepares Android 16 by default. Before using an image recipe, prep
 
 We recommend a dedicated Ubuntu 24.04 host. You need root access, systemd, Docker and the required kernel modules. Android containers run in privileged mode. The installer may install dependencies, load modules and restart Docker. If the host already runs other services, back it up and schedule a maintenance window first.
 
-Get the files you need from [GitHub Release](https://github.com/KILORAY/kiloray/releases/tag/v1.0.0).
+Get the files you need from [GitHub Release](https://github.com/KILORAY/kiloray/releases/latest).
 
 | File | Purpose |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Desktop client for Macs with Apple silicon. The app uses an ad hoc signature and has not been notarized by Apple. |
-| `KILORAY-1.0.0-win-x64-setup.exe` | Windows x64 desktop installer. The installer is unsigned. Check the SHA-256 digest before opening it. |
-| `kiloray-linux.run` | Installer for x86_64 and ARM64 Linux. Copy it to the target host. |
+| `KILORAY-1.0.1-win-x64-setup.exe` | Windows x64 desktop installer. The installer is unsigned. Check the SHA-256 digest before opening it. |
+| `kiloray-linux.run` | Installer for x86_64 and ARM64 Linux. Install it online or copy the package to the host for manual installation. |
 | `KILORAY-source.tar.gz` | Source and SDK for local development. See [building for Windows](../../desktop/README.md#可选的-windows-构建). |
 
 The desktop app follows your system language by default. Choose **Settings → Defaults → App language** to switch between Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish and Brazilian Portuguese. This updates open device windows and leaves the language inside each device unchanged.
 
-### 2. Verify and install the Linux package
+### 2. Install on Linux
+
+In a terminal on the target host, run one of the commands below. You need curl, Bash and sha256sum. The installer downloads the package and checks its SHA-256 digest against the expected value for that release before installing. On first use, select a LAN IPv4 address the desktop client can reach. Upgrades preserve existing pairings.
+
+**From the KILORAY website**
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
+```
+
+**Alternatively, from GitHub Releases**
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
+```
+
+If you are already signed in as root, omit `sudo`. Append `--check` to either command to check the environment without installing. You can also get the offline installer from [Downloads](https://o0o0o0o0o0o0.xyz/downloads).
+
+<details>
+<summary>Verify and install the package manually</summary>
 
 Run this command from the directory containing the installer. Compare the entire SHA-256 digest with the one on the downloads page. For a local build, use the accompanying `.sha256` file. **Stop if the digests differ.**
 
@@ -77,7 +97,9 @@ sudo kiloray status
 sudo kiloray pair
 ```
 
-`status` shows the service state and HTTPS endpoint. **The complete pairing code printed by `pair` grants administrator access to the host.** Keep it out of screenshots, logs, support tickets and Git. For unattended deployment, see [installer options and SSH deployment](../../deploy/linux/README.md#安装选项).
+</details>
+
+After installation, run `sudo kiloray status` to check the service and HTTPS endpoint. Run `sudo kiloray pair` to display the pairing code. **The complete pairing code printed by `pair` grants administrator access to the host.** Keep it out of screenshots, logs, support tickets and Git. For unattended deployment, see [installer options and SSH deployment](../../deploy/linux/README.md#安装选项).
 
 ### 3. Pair the host and verify your first device
 
@@ -86,6 +108,15 @@ sudo kiloray pair
 3. Open the device in its own window. Go to Android Settings, scroll through the list and return to the home screen. Close and reopen the window. Verify that video and touch input resume before adding more devices.
 
 Management and streaming use TCP port 17443 by default. UDP port 7678 is for discovery on the same subnet only. You can keep internal API and ADB ports off the public internet. See [pairing and networking](../../deploy/linux/README.md#配对与网络).
+
+## Run hosted plugins in the desktop app
+
+1. Register in the [Developer center](https://o0o0o0o0o0o0.xyz/creator). In the desktop app, open **Plugins → Hosted plugins** and select **Sign in to market** in the upper right.
+2. Choose a plugin and check its publisher, version and permissions. For a free plugin, select **Get for free**. Your marketplace account and host pairings are managed separately. You can browse the marketplace before adding a host.
+3. Select the running devices, set the parameters, review the device permissions for this run and click **Run now**. The client queues devices in batches according to your license, with up to four devices running at once. There is no need to copy a run code.
+4. Check progress, elapsed time and results for each device. The hosted service receives your parameters and the results of authorized device actions. Never enter passwords or private keys. You can sign out of the marketplace when finished. Quitting the desktop app also clears your local sign-in session.
+
+Install and run signed offline plugins under **Plugins → Local plugins**.
 
 ## Run your first workflow
 
@@ -117,7 +148,7 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 
 The offline example fixes the battery level at 82%. Expect `result` to contain `{"level":82,"ok":false}`. This means the script ran successfully and the battery level is below the threshold.
 
-Before running the plugin on a real device, have an administrator [verify and trust the publisher](../../docs/plugins.md#2-目标主机信任发布者) on the target host. In **Plugins**, select the host and choose **Install plugin**. Select the signed package, enter the verified fingerprint of the publisher’s public key and choose **Verify and install**. Review the version, devices, parameters and permissions for this run. The signature lets you verify the package’s integrity against the publisher’s public key. Test the plugin’s behavior separately. Never distribute the private key.
+Before running the plugin on a real device, have an administrator [verify and trust the publisher](../../docs/plugins.md#2-目标主机信任发布者) on the target host. In **Plugins → Local plugins**, select the host and choose **Install plugin**. Select the signed package, enter the verified fingerprint of the publisher’s public key and choose **Verify and install**. Review the version, devices, parameters and permissions for this run. The signature lets you verify the package’s integrity against the publisher’s public key. Test the plugin’s behavior separately. Never distribute the private key.
 
 ## Build from source
 
@@ -156,7 +187,7 @@ npm --prefix desktop run typecheck
 | The scanner cannot find the host | Check the subnet, Wi-Fi client isolation and UDP port 7678. Pair manually across subnets. |
 | The host is online but device creation stays queued | Run `sudo kiloray status` and `sudo kiloray logs`. Check available memory, image architecture, Binder and the startup queue. |
 | Snapshots appear but the screen stays still | Check whether the device grid is paused or in snapshot mode. Open the device window to check the live frame rate. See [device density and encoding](../../desktop/docs/density.md). |
-| No host appears on the Plugins page | Confirm the host is paired, online and supports plugin v1. Then check whether the host trusts the publisher. |
+| No host appears under Local plugins | Confirm the host is paired, online and supports plugin v1. Then check whether the host trusts the publisher. |
 | A batch reports an unconfirmed operation | Check the original batch and device state before retrying to avoid repeating an action that already took effect. |
 | A pairing code was exposed | Run `sudo kiloray rotate`, then pair trusted clients again. |
 

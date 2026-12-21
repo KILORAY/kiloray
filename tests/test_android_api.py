@@ -98,6 +98,61 @@ class AndroidAPITests(unittest.TestCase):
         self.assertEqual(response['code'], 501)
         self.assertNotIn('battery', response['data'])
 
+    def test_battery_dump_preserves_ac_power_after_header_and_typed_values(self):
+        lines = [
+            'Current Battery Service state:',
+            '  AC powered: true',
+            '  USB powered: false',
+            '  Wireless powered: false',
+            '  Charge counter: 4100000',
+            '  status: 2',
+            '  health: 2',
+            '  present: true',
+            '  level: 82',
+            '  scale: 100',
+            '  voltage: 4085',
+            '  temperature: 305',
+            '  technology: Li-ion',
+        ]
+        for ending in ('\n', '\r\n'):
+            with self.subTest(ending=ending):
+                self.api.text = lambda *_: ending.join(lines) + ending
+                result = self.api.v2(self.identity, 'battery/get', {}, {})
+                self.assertEqual(result, {
+                    'ac_powered': True, 'usb_powered': False, 'wireless_powered': False,
+                    'charge_counter': 4100000, 'status': 2, 'health': 2, 'present': True,
+                    'level': 82, 'scale': 100, 'voltage': 4085, 'temperature': 305,
+                    'technology': 'Li-ion', 'plugged': 1,
+                })
+                self.assertIs(result['ac_powered'], True)
+                self.assertIs(result['present'], True)
+                self.assertIs(type(result['plugged']), int)
+
+    def test_battery_dump_preserves_power_mask_independent_of_status(self):
+        for usb, wireless, expected in [('false', 'false', 0), ('true', 'false', 2),
+                                         ('false', 'true', 4), ('true', 'true', 6)]:
+            with self.subTest(usb=usb, wireless=wireless):
+                self.api.text = lambda *_: (
+                    'Current Battery Service state:\r\n  AC powered: false\r\n'
+                    f'  USB powered: {usb}\r\n  Wireless powered: {wireless}\r\n'
+                    '  status: 3\r\n  temperature: -15\r\n')
+                result = self.api.v2(self.identity, 'battery/get', {}, {})
+                self.assertEqual(result['plugged'], expected)
+                self.assertEqual(result['status'], 3)
+                self.assertEqual(result['temperature'], -15)
+
+    def test_missing_battery_readings_are_not_inferred_from_other_lines(self):
+        self.api.text = lambda *_: (
+            'Current Battery Service state:\n  (UPDATES STOPPED -- use reset to restart)\n'
+            '  level:   \n  scale: 100\n  temperature:\n  present: false\n  technology:\n')
+        self.assertEqual(self.api.v2(self.identity, 'battery/get', {}, {}), {'scale': 100, 'present': False})
+        self.api.text = lambda *_: 'AC powered: false\nUSB powered:\nWireless powered: false\n'
+        self.assertNotIn('plugged', self.api.v2(self.identity, 'battery/get', {}, {}))
+        self.api.text = lambda *_: 'Current Battery Service state:\r\n'
+        self.assertEqual(self.api.v2(self.identity, 'battery/get', {}, {}), {})
+        with self.assertRaisesRegex(AndroidError, 'readback mismatch'):
+            self.api.v2(self.identity, 'battery/set', {'plugged': 0}, {})
+
     def test_partial_battery_writes_still_require_actual_framework_readback(self):
         state = {'level': 50, 'temperature': 250}
         def text(identity, command):

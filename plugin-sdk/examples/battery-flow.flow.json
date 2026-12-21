@@ -1,0 +1,21 @@
+{
+  "format": "kiloray.flow/1",
+  "title": "电量分支巡检",
+  "steps": [
+    {
+      "kind": "branch",
+      "rule": "power",
+      "value": "30",
+      "seconds": 1,
+      "repeat": 1,
+      "when": "always",
+      "condition": "",
+      "yes": [
+        { "kind": "log", "value": "电量充足", "seconds": 1, "repeat": 1, "when": "always", "condition": "" }
+      ],
+      "no": [
+        { "kind": "log", "value": "电量不足", "seconds": 1, "repeat": 1, "when": "always", "condition": "" }
+      ]
+    }
+  ]
+}

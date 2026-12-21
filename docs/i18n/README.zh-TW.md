@@ -19,10 +19,10 @@
   <a href="https://o0o0o0o0o0o0.xyz/downloads">下載中心</a> ·
   <a href="https://o0o0o0o0o0o0.xyz/plugins">外掛程式市集</a> ·
   <a href="https://o0o0o0o0o0o0.xyz/images">映像檔市集</a> ·
-  <a href="https://github.com/KILORAY/kiloray/releases/tag/v1.0.0">GitHub Release</a>
+  <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0**　主要支援 Android，iOS 支援仍在實驗階段。
+**KILORAY 1.0.1**　主要支援 Android，iOS 支援仍在實驗階段。
 
 **商務合作**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -30,6 +30,7 @@
 | --- | --- |
 | 首次安裝並啟動 Android 雲端手機 | [快速部署](#快速部署) · [主機需求與安裝參數](../../deploy/linux/README.md) |
 | 不寫程式，讓多台雲端手機執行相同操作 | [第一次執行工作流程](#第一次執行工作流程) · [桌面版操作手冊](../../desktop/README.md) |
+| 登入市集並在多台雲端手機執行外掛程式 | [託管外掛程式](#在桌面版執行託管外掛程式) · [市集帳號](https://o0o0o0o0o0o0.xyz/creator) |
 | 為新裝置預先安裝相同的應用程式，套用一致的主畫面配置與設定 | [自訂映像檔](../../desktop/docs/images.md) · [Android 基礎映像檔](../../resources/redroid-images.json) |
 | 開發可供安裝與散布的外掛程式 | [離線範例](#開發與安裝外掛程式) · [SDK](../../plugin-sdk/README.md) · [外掛程式規格](../../plugin-standard/README.md) |
 | 建置專案與偵錯 | [從原始碼建置](#從原始碼建置) · [驗證與發行](#驗證與發行) |
@@ -50,18 +51,37 @@
 
 建議使用專用的 Ubuntu 24.04 主機。你需要 root 權限、systemd、Docker，以及可用的核心模組。Android 容器會以特權模式執行。安裝程式可能會安裝相依套件、載入模組及重新啟動 Docker。若主機上已有其他服務運作，請先備份並安排維護時段。
 
-請從[GitHub Release](https://github.com/KILORAY/kiloray/releases/tag/v1.0.0)取得所需檔案。
+請從[GitHub Release](https://github.com/KILORAY/kiloray/releases/latest)取得所需檔案。
 
 | 檔案 | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | 適用於搭載 Apple 晶片的 Mac。桌面版採用臨時簽章，尚未通過 Apple 公證 |
-| `KILORAY-1.0.0-win-x64-setup.exe` | Windows x64 桌面版安裝程式。此安裝程式尚未簽署，請先核對 SHA-256，再開啟安裝精靈 |
-| `kiloray-linux.run` | 複製到目標 Linux 主機上執行，支援 x86_64 與 ARM64 |
+| `KILORAY-1.0.1-win-x64-setup.exe` | Windows x64 桌面版安裝程式。此安裝程式尚未簽署，請先核對 SHA-256，再開啟安裝精靈 |
+| `kiloray-linux.run` | 支援 x86_64 與 ARM64 的 Linux 安裝程式，可線上安裝或複製到主機手動安裝 |
 | `KILORAY-source.tar.gz` | 供本機開發使用的原始碼與 SDK。自行打包時可參閱 [Windows 建置說明](../../desktop/README.md#可选的-windows-构建) |
 
 桌面版預設會沿用系統語言。在「設定 → 預設參數 → 介面語言」中，可選擇簡體中文、繁體中文、英語、日語、韓語、西班牙語或巴西葡萄牙語。已開啟的獨立螢幕鏡像視窗會同步切換語言，雲端手機內的語言設定則維持不變。
 
-### 2. 在 Linux 上驗證並安裝
+### 2. 在 Linux 上安裝
+
+請在目標主機的終端機執行下列其中一個指令。主機須具備 curl、Bash 和 sha256sum。線上安裝程式會下載套件，核對指定版本的 SHA-256 雜湊值後才開始安裝。首次安裝時，請選擇桌面版可連線的區域網路 IPv4 位址。升級時會保留原有的配對設定。
+
+**從 KILORAY 官網安裝**
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
+```
+
+**也可改從 GitHub Releases 安裝**
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
+```
+
+已用 root 登入時可省略 `sudo`。如只需檢查環境，請在指令末尾加上 `--check`。也可從[下載中心](https://o0o0o0o0o0o0.xyz/downloads)取得離線安裝檔。
+
+<details>
+<summary>手動驗證與安裝</summary>
 
 在安裝檔所在的目錄執行下列指令，逐字比對輸出結果與下載中心列出的 SHA-256 雜湊值。自行建置的安裝檔可使用同一目錄下的 `.sha256` 檔案驗證。**若雜湊值不符，請立即停止安裝。**
 
@@ -77,7 +97,9 @@ sudo kiloray status
 sudo kiloray pair
 ```
 
-`status` 會顯示服務狀態與 HTTPS 連線位址。**`pair` 會顯示完整的管理員配對碼。** 請勿將配對碼放入螢幕截圖、記錄檔、客服工單或 Git。若要進行無人值守部署，請參閱[安裝選項與 SSH 部署](../../deploy/linux/README.md#安装选项)。
+</details>
+
+安裝完成後，執行 `sudo kiloray status` 確認服務狀態與 HTTPS 連線位址，再執行 `sudo kiloray pair` 取得配對碼。**`pair` 會顯示完整的管理員配對碼。** 請勿將配對碼放入螢幕截圖、記錄檔、客服工單或 Git。若要進行無人值守部署，請參閱[安裝選項與 SSH 部署](../../deploy/linux/README.md#安装选项)。
 
 ### 3. 配對主機，建立並驗證第一台裝置
 
@@ -86,6 +108,15 @@ sudo kiloray pair
 3. 在獨立視窗中開啟雲端手機，進入系統設定，捲動清單後回到主畫面。關閉視窗再重新開啟，確認畫面與觸控功能都能恢復，再增加裝置數量。
 
 主機管理與螢幕鏡像預設使用 TCP 連接埠 17443。UDP 連接埠 7678 僅用於探索同一網段的主機。內部 API 與 ADB 連接埠無須對網際網路開放。詳見[配對與網路](../../deploy/linux/README.md#配对与网络)。
+
+## 在桌面版執行託管外掛程式
+
+1. 請依照[開發者中心](https://o0o0o0o0o0o0.xyz/creator)的指示註冊。在桌面版開啟「外掛程式 → 託管外掛程式」，按一下右上角的「登入市集」。
+2. 選擇外掛程式，核對發佈者、版本與權限。免費作品可按「免費取得」取得授權。市集帳號與主機配對分開管理，尚未新增主機也能瀏覽市集。
+3. 勾選已啟動的雲端手機，設定參數，確認本次授予的裝置權限後，按「立即執行」。桌面版會依授權允許的同時執行數分批處理，每批最多同時執行 4 台，無須手動傳遞執行碼。
+4. 查看每台裝置的進度、耗時與結果。託管服務會收到參數及已授權的裝置操作結果，請勿輸入密碼或金鑰。完成後可登出市集，結束桌面版程式也會清除本機的登入狀態。
+
+已簽署的離線外掛程式仍可在「外掛程式 → 本機外掛程式」安裝及執行。
 
 ## 第一次執行工作流程
 
@@ -117,7 +148,7 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 
 離線範例的電量固定為 82%，預期 `result` 中會包含 `{"level":82,"ok":false}`。這表示指令碼已成功執行，偵測到的電量低於門檻值。
 
-要在實際裝置上執行前，請先由管理員在目標主機上[核對並信任發佈者](../../docs/plugins.md#2-目标主机信任发布者)。接著在桌面版的「外掛程式」頁面選擇主機，按一下「安裝外掛程式」。選取已簽署的套件，輸入已核對的「發佈者公開金鑰指紋」，再按「驗證簽章並安裝」。執行前請檢查版本、裝置、參數及本次授予的權限。簽章可用來核對簽署金鑰與套件內容的完整性，外掛程式的實際行為仍需另行驗證。請勿散布私密金鑰。
+要在實際裝置上執行前，請先由管理員在目標主機上[核對並信任發佈者](../../docs/plugins.md#2-目标主机信任发布者)。接著在桌面版的「外掛程式 → 本機外掛程式」頁面選擇主機，按一下「安裝外掛程式」。選取已簽署的套件，輸入已核對的「發佈者公開金鑰指紋」，再按「驗證簽章並安裝」。執行前請檢查版本、裝置、參數及本次授予的權限。簽章可用來核對簽署金鑰與套件內容的完整性，外掛程式的實際行為仍需另行驗證。請勿散布私密金鑰。
 
 ## 從原始碼建置
 
@@ -156,7 +187,7 @@ npm --prefix desktop run typecheck
 | 掃描時找不到主機 | 檢查網段、無線網路的用戶端隔離設定及 UDP 連接埠 7678。跨網段時請手動配對 |
 | 主機已上線，但建立雲端手機的工作一直在等候 | 執行 `sudo kiloray status` 和 `sudo kiloray logs`，檢查可用記憶體、映像檔架構、Binder 及啟動佇列 |
 | 看得到快照，但畫面沒有更新 | 檢查雲端手機總覽是否已暫停或處於快照模式，再開啟獨立視窗查看即時影格率。參閱[多台裝置與編碼](../../desktop/docs/density.md) |
-| 外掛程式頁面沒有可選的主機 | 確認主機已配對、已上線，且支援外掛程式 v1，再檢查主機是否已信任發佈者 |
+| 本機外掛程式頁面沒有可選的主機 | 確認主機已配對、已上線，且支援外掛程式 v1，再檢查主機是否已信任發佈者 |
 | 多台裝置的任務顯示尚未收到確認回覆 | 先核對原批次與裝置狀態，避免重複送出已生效的操作 |
 | 配對碼外洩 | 執行 `sudo kiloray rotate`，再將可信任的用戶端重新配對 |
 

@@ -19,6 +19,9 @@
         <button class="sm ghost danger" @click="remove">{{ $t('删除此流程') }}</button>
       </div>
       <FlowTemplateMenu :plan="plan" :plans="plans" @create="addPlan"/>
+      <button class="sm ghost plugin-export" data-export-plugin :aria-label="$t('导出为插件')" :title="$t('导出为插件')" @click="publishing=true">
+        <PackagePlus :size="15"/><span>{{ $t('导出为插件') }}</span>
+      </button>
       <div class="spacer"></div>
       <button class="sm ghost live-preview" :aria-label="$t('实时画面')" :aria-pressed="preview" @click="$emit('preview')"><MonitorPlay :size="16"/><span>{{ $t('实时画面') }}</span></button>
       <button class="sm ghost chips" :aria-label="$t('选择云机')" :class="{missing:missing}" :title="plan.targets.length ? plan.targets.map(describe).join('、') : $t('选择云机')" @click="choose">
@@ -141,6 +144,8 @@
         </section>
       </div>
     </Teleport>
+    <FlowPluginExport :key="plan.id" :visible="publishing" :plan="plan" :sample="sample" :busy="busy"
+      @close="publishing=false" @trial="trialPlugin"/>
     <Teleport to="#app">
       <div class="modal-backdrop" v-if="panel" v-dialog="close" @click.self="close">
         <div class="modal flow-targets">
@@ -175,8 +180,9 @@
 import { t } from '@/i18n'
 import FeedbackButton from '@/components/FeedbackButton.vue'
 import { computed, ref, shallowRef, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { CircleAlert, Check, Plus, Minus, X, GripVertical, Undo2, Ellipsis, MonitorPlay, Smartphone, Play, Maximize, Minimize, ArrowRight, ArrowDown } from 'lucide-vue-next'
+import { PackagePlus, CircleAlert, Check, Plus, Minus, X, GripVertical, Undo2, Ellipsis, MonitorPlay, Smartphone, Play, Maximize, Minimize, ArrowRight, ArrowDown } from 'lucide-vue-next'
 import FlowLane from './FlowLane.vue'
+import FlowPluginExport from './FlowPluginExport.vue'
 import FlowTemplateMenu from './FlowTemplateMenu.vue'
 import FlowMedia from './FlowMedia.vue'
 import {creatorApps,isCreator} from '@/flowPlan'
@@ -187,7 +193,7 @@ import type {DeviceItem} from '@/types'
 import {useAppStore} from '@/stores/appStore'
 import {displayName,type Launcher} from '@/automationApps'
 const props=defineProps<{focused:boolean;preview:boolean;devices:DeviceItem[];sample?:DeviceItem;busy:boolean;submitting:boolean;host:(d:DeviceItem)=>string}>()
-const emit=defineEmits<{expand:[];preview:[];apps:[];history:[];run:[value:{name:string;source:string;devices:DeviceItem[];trial:boolean}]}>()
+const emit=defineEmits<{expand:[];preview:[];apps:[];history:[];run:[value:{name:string;source:string;devices:DeviceItem[];trial:boolean;params?:Record<string,unknown>}]}>()
 const store=useAppStore()
 const storage='kiloray.guided.v1'
 function restore():{plans:Plan[];active:string} {
@@ -365,6 +371,12 @@ function branchExample(){
   f.steps=[branch,action('home')]
   addPlan(f)
 }
+const publishing=ref(false)
+function trialPlugin(draft:{name:string;source:string;params:Record<string,unknown>}) {
+  if(!props.sample || props.busy) return
+  publishing.value=false
+  emit('run',{...draft,devices:[props.sample],trial:true})
+}
 const generated=computed(()=>{try{return {source:compile(plan.value)}}catch(e){return {error:(e as Error).message}}})
 const error=computed(()=>generated.value.error)
 function start(one:boolean){
@@ -427,6 +439,9 @@ small{font-size:12px;color:var(--muted);line-height:1.5}
 .terminal{background:var(--fg);color:var(--bg);font-size:11px;border-radius:10px;font-weight:600;padding:4px 18px;white-space:nowrap}
 .empty-tip{margin-top:20px;text-align:center}
 .empty-tip button{display:block;margin:5px auto}
+@container flow (max-width:900px) {
+  .plugin-export span{display:none}
+}
 @container flow (max-width:620px){
   .flow-bar{gap:2px;padding:8px 5px}
   .flow-bar button.live-preview span{display:none}

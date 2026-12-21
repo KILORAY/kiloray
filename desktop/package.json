@@ -4,7 +4,7 @@
   "bin": {
     "kiloray": "bin/kiloray"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "KILORAY（千曜）— 一机万象。",
   "main": "electron/main.cjs",
@@ -42,6 +42,7 @@
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
     "electron": "^38.8.6",
+    "esbuild": "^0.25.12",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
     "vue-tsc": "^3.4.2"

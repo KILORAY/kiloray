@@ -7,7 +7,7 @@
       <button :aria-pressed="mode === 'single'" @click="mode = 'single'">{{ $t('单机流程') }}</button>
     </div>
     <AutomationStudio v-if="visitedEditor" v-show="studioMode" :active="studioMode" :guided="guided" />
-    <PluginHub v-if="visitedPlugins" v-show="mode === 'plugins'" :active="mode === 'plugins'" />
+    <PluginWorkspace v-if="visitedPlugins" v-show="mode === 'plugins'" :active="mode === 'plugins'" />
     <div v-show="mode === 'single'" class="page-head">
       <div class="resource-tools">
         <Smartphone :size="17" />
@@ -144,7 +144,7 @@ import {
   Plus, RefreshCw, ScanText, SlidersHorizontal, Smartphone, Square, Terminal, Trash2, Type, Undo2
 } from 'lucide-vue-next'
 import AutomationStudio from '@/components/AutomationStudio.vue'
-import PluginHub from '@/components/PluginHub.vue'
+import PluginWorkspace from '@/components/PluginWorkspace.vue'
 import WorkflowAction from '@/components/WorkflowAction.vue'
 import { devKey } from '@/deviceKey'
 import { useAppStore } from '@/stores/appStore'

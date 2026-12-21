@@ -41,5 +41,9 @@
   "连接超时": ["連線逾時", "Connection timed out", "接続がタイムアウトしました", "연결 시간 초과", "Se agotó el tiempo de conexión", "Tempo de conexão esgotado"],
   "壁纸": ["桌布", "Wallpaper", "壁紙", "배경화면", "Fondo de pantalla", "Papel de parede"],
   "Android 安装包": ["Android 安裝檔", "Android packages", "Android パッケージ", "Android 패키지", "Paquetes de Android", "Pacotes do Android"],
-  "iOS 云机": ["iOS 雲端手機", "iOS devices", "iOS 端末", "iOS 기기", "Dispositivos iOS", "Dispositivos iOS"]
+  "iOS 云机": ["iOS 雲端手機", "iOS devices", "iOS 端末", "iOS 기기", "Dispositivos iOS", "Dispositivos iOS"],
+  "选择插件导出目录": ["選擇外掛程式匯出資料夾", "Choose export folder", "プラグインの書き出し先を選択", "플러그인 내보내기 폴더 선택", "Elegir carpeta de exportación", "Escolher pasta de exportação"],
+  "单独保存签名私钥": ["另存簽署私鑰", "Save signing key separately", "署名用秘密鍵を別に保存", "서명 개인 키 별도 저장", "Guardar la clave privada por separado", "Salvar a chave privada separadamente"],
+  "私钥仅供自己保管，切勿上传或分享": ["請自行保管私鑰，切勿上傳或分享", "Keep this key private. Never upload or share it.", "秘密鍵はご自身で保管し、アップロードや共有をしないでください", "개인 키는 안전하게 보관하고 업로드하거나 공유하지 마세요", "Guarda la clave privada en un lugar seguro. Nunca la subas ni la compartas.", "Proteja sua chave privada. Nunca envie nem compartilhe o arquivo."],
+  "选择自己的签名私钥": ["選擇自己的簽署私鑰", "Choose your signing key", "自分の署名用秘密鍵を選択", "내 서명 개인 키 선택", "Elegir tu clave privada de firma", "Escolher sua chave privada de assinatura"]
 }

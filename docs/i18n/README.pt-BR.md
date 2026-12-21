@@ -19,10 +19,10 @@
   <a href="https://o0o0o0o0o0o0.xyz/downloads">Downloads</a> ·
   <a href="https://o0o0o0o0o0o0.xyz/plugins">Loja de plugins</a> ·
   <a href="https://o0o0o0o0o0o0.xyz/images">Loja de imagens</a> ·
-  <a href="https://github.com/KILORAY/kiloray/releases/tag/v1.0.0">GitHub Release</a>
+  <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0** · O Android é a plataforma principal. O suporte ao iOS é experimental.
+**KILORAY 1.0.1** · O Android é a plataforma principal. O suporte ao iOS é experimental.
 
 **Contato comercial** · Fale com [@KilorayQAQ](https://t.me/KilorayQAQ) pelo Telegram.
 
@@ -30,6 +30,7 @@
 | --- | --- |
 | Configurar seu primeiro dispositivo Android | [Início rápido](#início-rápido) · [Requisitos do host e opções de instalação](../../deploy/linux/README.md) |
 | Repetir as mesmas ações em vários dispositivos sem programar | [Executar seu primeiro fluxo de trabalho](#executar-seu-primeiro-fluxo-de-trabalho) · [Guia do aplicativo para computador](../../desktop/README.md) |
+| Entrar na loja e executar um plugin em vários dispositivos | [Plugins hospedados](#executar-plugins-hospedados-no-aplicativo-para-computador) · [Conta da loja](https://o0o0o0o0o0o0.xyz/creator) |
 | Criar dispositivos com os mesmos aplicativos, tela inicial e configurações | [Personalizar uma imagem](../../desktop/docs/images.md) · [Imagens base do Android](../../resources/redroid-images.json) |
 | Criar um plugin para instalar e distribuir | [Exemplo offline](#desenvolver-e-instalar-um-plugin) · [SDK](../../plugin-sdk/README.md) · [Especificação de plugins](../../plugin-standard/README.md) |
 | Compilar e depurar o projeto | [Compilar a partir do código-fonte](#compilar-a-partir-do-código-fonte) · [Testes e publicação de versões](#testes-e-publicação-de-versões) |
@@ -50,18 +51,37 @@ Por padrão, o instalador prepara o Android 16. Antes de usar uma receita de ima
 
 Recomendamos um host dedicado com Ubuntu 24.04. Você precisa de acesso root, systemd, Docker e dos módulos de kernel necessários. Os contêineres Android são executados em modo privilegiado. O instalador pode instalar dependências, carregar módulos e reiniciar o Docker. Se o host já executar outros serviços, faça um backup e agende uma janela de manutenção antes de começar.
 
-Baixe os arquivos necessários em [GitHub Release](https://github.com/KILORAY/kiloray/releases/tag/v1.0.0).
+Baixe os arquivos necessários em [GitHub Release](https://github.com/KILORAY/kiloray/releases/latest).
 
 | Arquivo | Finalidade |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Aplicativo para Mac com chip da Apple. O aplicativo tem assinatura ad hoc e ainda não passou pelo processo de notarização da Apple. |
-| `KILORAY-1.0.0-win-x64-setup.exe` | Instalador para Windows x64. O instalador não é assinado. Confira o hash SHA-256 antes de abri-lo. |
-| `kiloray-linux.run` | Instalador para Linux x86_64 e ARM64. Copie o arquivo para o host de destino. |
+| `KILORAY-1.0.1-win-x64-setup.exe` | Instalador para Windows x64. O instalador não é assinado. Confira o hash SHA-256 antes de abri-lo. |
+| `kiloray-linux.run` | Instalador para Linux x86_64 e ARM64. Você pode instalar online ou copiar o pacote para o host e instalar manualmente. |
 | `KILORAY-source.tar.gz` | Código-fonte e SDK para desenvolvimento local. Consulte as [instruções de compilação para Windows](../../desktop/README.md#可选的-windows-构建). |
 
 Por padrão, o aplicativo para computador usa o idioma do sistema. Em **Configurações → Padrões → Idioma do aplicativo**, escolha entre chinês simplificado, chinês tradicional, inglês, japonês, coreano, espanhol e português do Brasil. A alteração também se aplica às janelas de dispositivos que estiverem abertas. Cada dispositivo mantém o próprio idioma.
 
-### 2. Verifique e instale o pacote para Linux
+### 2. Instale o KILORAY no Linux
+
+Execute um dos comandos abaixo no terminal do host de destino. Você precisa de curl, Bash e sha256sum. Antes de instalar, o instalador baixa o pacote e confere se o hash SHA-256 corresponde ao da versão indicada. Na primeira instalação, escolha um endereço IPv4 da rede local acessível pelo aplicativo para computador. As atualizações preservam os pareamentos existentes.
+
+**Pelo site do KILORAY**
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://o0o0o0o0o0o0.xyz/install.sh) && sudo bash -c "$s" --
+```
+
+**Como alternativa, pelo GitHub Releases**
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
+```
+
+Se já estiver conectado como root, omita `sudo`. Para verificar o ambiente sem instalar, acrescente `--check` ao final do comando. Você também pode obter o instalador offline em [Downloads](https://o0o0o0o0o0o0.xyz/downloads).
+
+<details>
+<summary>Verificar e instalar o pacote manualmente</summary>
 
 Execute o comando abaixo no diretório do instalador. Compare o hash SHA-256 completo com o da página de downloads. Se você gerou o pacote localmente, use o arquivo `.sha256` que o acompanha. **Interrompa a instalação se os valores forem diferentes.**
 
@@ -77,7 +97,9 @@ sudo kiloray status
 sudo kiloray pair
 ```
 
-`status` mostra o estado do serviço e o endereço HTTPS. **O código de pareamento completo exibido por `pair` concede acesso de administrador ao host.** Não inclua esse código em capturas de tela, logs, chamados de suporte ou repositórios Git. Para instalações sem intervenção manual, consulte as [opções do instalador e a implantação via SSH](../../deploy/linux/README.md#安装选项).
+</details>
+
+Depois da instalação, execute `sudo kiloray status` para conferir o estado do serviço e o endereço HTTPS. Execute `sudo kiloray pair` para ver o código de pareamento. **O código de pareamento completo exibido por `pair` concede acesso de administrador ao host.** Não inclua esse código em capturas de tela, logs, chamados de suporte ou repositórios Git. Para instalações sem intervenção manual, consulte as [opções do instalador e a implantação via SSH](../../deploy/linux/README.md#安装选项).
 
 ### 3. Faça o pareamento do host e teste o primeiro dispositivo
 
@@ -86,6 +108,15 @@ sudo kiloray pair
 3. Abra o dispositivo em uma janela separada. Acesse as configurações do Android, role a lista e volte à tela inicial. Feche a janela e abra-a novamente. Antes de adicionar mais dispositivos, confira se a transmissão é retomada e se a tela responde aos toques.
 
 Por padrão, o gerenciamento e a transmissão de tela usam a porta TCP 17443. A porta UDP 7678 serve apenas para detectar hosts na mesma sub-rede. Não é preciso expor as portas das APIs internas nem as do ADB à internet. Consulte [Pareamento e rede](../../deploy/linux/README.md#配对与网络).
+
+## Executar plugins hospedados no aplicativo para computador
+
+1. Cadastre-se na [Central do desenvolvedor](https://o0o0o0o0o0o0.xyz/creator). No aplicativo para computador, abra **Plugins → Plugins hospedados** e clique em **Entrar na loja** no canto superior direito.
+2. Escolha um plugin e confira o publicador, a versão e as permissões. Para receber uma licença gratuita, clique em **Obter grátis**. A conta da loja e o pareamento de hosts são gerenciados separadamente. Você pode navegar pela loja antes de adicionar um host.
+3. Marque os dispositivos ligados e configure os parâmetros. Confirme as permissões para esta execução e clique em **Executar agora**. O aplicativo divide os dispositivos em lotes conforme o limite da licença e executa o plugin em até quatro dispositivos ao mesmo tempo. Você não precisa copiar um código de execução.
+4. Acompanhe o progresso, o tempo decorrido e o resultado de cada dispositivo. O serviço recebe os parâmetros e os resultados das ações autorizadas nos dispositivos. Não informe senhas nem chaves privadas. Ao terminar, você pode sair da conta da loja. Encerrar o aplicativo também limpa a sessão local.
+
+Você ainda pode instalar e executar plugins offline assinados em **Plugins → Plugins locais**.
 
 ## Executar seu primeiro fluxo de trabalho
 
@@ -117,7 +148,7 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 
 O exemplo offline fixa o nível da bateria em 82%. O campo `result` deve conter `{"level":82,"ok":false}`. Isso indica que o script foi executado com sucesso e que o nível da bateria está abaixo do limite definido.
 
-Antes de executar o plugin em um dispositivo real, peça a um administrador que [verifique o publicador e o marque como confiável](../../docs/plugins.md#2-目标主机信任发布者) no host de destino. Em **Plugins** (插件), selecione o host e clique em **Instalar plugin** (安装插件). Escolha o pacote assinado e cole a impressão digital SHA-256 da chave pública do publicador após confirmá-la por um canal confiável. Revise a versão, os dispositivos, os parâmetros e as permissões desta execução. A assinatura permite verificar a integridade do pacote com a chave pública do publicador. Teste o comportamento do plugin separadamente. Nunca distribua a chave privada.
+Antes de executar o plugin em um dispositivo real, peça a um administrador que [verifique o publicador e o marque como confiável](../../docs/plugins.md#2-目标主机信任发布者) no host de destino. Em **Plugins → Plugins locais**, selecione o host e clique em **Instalar plugin** (安装插件). Escolha o pacote assinado e cole a impressão digital SHA-256 da chave pública do publicador após confirmá-la por um canal confiável. Clique em **Verificar e instalar**. Revise a versão, os dispositivos, os parâmetros e as permissões desta execução. A assinatura permite verificar a integridade do pacote com a chave pública do publicador. Teste o comportamento do plugin separadamente. Nunca distribua a chave privada.
 
 ## Compilar a partir do código-fonte
 
@@ -156,7 +187,7 @@ npm --prefix desktop run typecheck
 | A busca não encontra o host | Confira a sub-rede, o isolamento de clientes Wi-Fi e a porta UDP 7678. Se os equipamentos estiverem em sub-redes diferentes, faça o pareamento manual. |
 | O host está online, mas a criação do dispositivo continua na fila | Execute `sudo kiloray status` e `sudo kiloray logs`. Verifique a memória disponível, a arquitetura da imagem, o Binder e a fila de inicialização. |
 | As capturas aparecem, mas a tela fica parada | Confira se a grade de dispositivos está pausada ou em modo de captura. Abra a janela do dispositivo para verificar a taxa de quadros ao vivo. Consulte [Densidade de dispositivos e codificação](../../desktop/docs/density.md). |
-| Nenhum host aparece na página de plugins | Confirme se o host está pareado, online e é compatível com plugins v1. Depois, verifique se o host confia no publicador. |
+| Nenhum host aparece em Plugins locais | Confirme se o host está pareado, online e é compatível com plugins v1. Depois, verifique se o host confia no publicador. |
 | Um lote indica que uma operação não foi confirmada | Antes de tentar de novo, verifique o lote original e o estado do dispositivo para evitar repetir uma ação que já tenha surtido efeito. |
 | Um código de pareamento foi exposto | Execute `sudo kiloray rotate` e faça novamente o pareamento dos clientes confiáveis. |
 

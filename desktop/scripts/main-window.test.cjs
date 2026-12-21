@@ -38,6 +38,7 @@ function launch({ primary = true, enroll = false } = {}) {
     'node:fs': { existsSync: () => false },
     './profile.cjs': { locateProfile: directory => ({ directory, file: '/fixture/kiloray-store.json' }) },
     './remote-hosts.cjs': { registerRemoteHosts: () => ({ restore: () => restored }) },
+    './market-ipc.cjs': { registerMarket: () => ({ shutdown() {} }) },
     './local-services.cjs': { registerLocalServices() {} },
     './image-recipe.cjs': { registerImageRecipe() {} }
   }
