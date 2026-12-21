@@ -24,6 +24,29 @@ from image_profiles import (ARM_TRANSLATION_LIBRARIES, selectable_profile, trans
                             verified_gms_id, verified_translation_id)
 
 
+WIFI_RADIOS = pathlib.Path('/run/kiloray-wifi/radios')
+IEEE80211 = pathlib.Path('/sys/class/ieee80211')
+HWSIM_ROOT = pathlib.Path('/sys/devices/virtual/mac80211_hwsim')
+
+
+def _guest_radios():
+    """Return only this boot's dedicated radios. hwsim0 belongs to the AP."""
+    for line in WIFI_RADIOS.read_text().splitlines():
+        if not re.fullmatch(r'phy[0-9]+ hwsim(?:[1-9]|1[0-5])', line):
+            continue
+        phy, radio = line.split()
+        device = HWSIM_ROOT / radio
+        if ((IEEE80211 / phy / 'device').resolve() != device
+                or (device / 'driver').resolve().name != 'mac80211_hwsim'):
+            continue
+        net_dir = device / 'net'
+        if not net_dir.is_dir():
+            continue
+        ports = list(net_dir.iterdir())
+        if len(ports) == 1 and (ports[0] / 'phy80211').resolve() == device / 'ieee80211' / phy:
+            yield phy, ports[0].name
+
+
 class Fault(Exception):
     def __init__(self, message, code=409):
         super().__init__(message)
@@ -552,8 +575,7 @@ class Platform(ImageCatalog):
         """Best-effort handoff of a free mac80211_hwsim phyN into the container netns as wlan0."""
         if platform.system() != 'Linux' or not hasattr(os, 'geteuid') or os.geteuid() != 0:
             return
-        ieee_dir = pathlib.Path('/sys/class/ieee80211')
-        if not ieee_dir.is_dir() or not shutil.which('iw') or not shutil.which('nsenter'):
+        if not WIFI_RADIOS.is_file() or not shutil.which('iw') or not shutil.which('nsenter'):
             return
         try:
             pid_text = self.docker.run(['inspect', '--format', '{{.State.Pid}}', container_id], 10).strip()
@@ -566,25 +588,7 @@ class Platform(ImageCatalog):
             )
             if has_wlan0.returncode == 0:
                 return
-            ap_phy = ''
-            ap_phy_file = pathlib.Path('/run/kiloray-wifi-ap.phy')
-            if ap_phy_file.is_file():
-                ap_phy = ap_phy_file.read_text().strip()
-            all_phys = sorted(
-                (p.name for p in ieee_dir.iterdir() if p.name.startswith('phy')),
-                key=lambda s: int(s[3:]) if s[3:].isdigit() else 9999,
-            )
-            if not ap_phy and all_phys:
-                ap_phy = all_phys[0]
-            phys = [p for p in all_phys if p != ap_phy]
-            for phy in phys:
-                net_dir = ieee_dir / phy / 'device' / 'net'
-                if not net_dir.is_dir():
-                    continue
-                ifaces = [p.name for p in net_dir.iterdir() if p.name.startswith('wlan')]
-                if not ifaces:
-                    continue
-                ifname = ifaces[0]
+            for phy, ifname in _guest_radios():
                 mv = subprocess.run(['iw', 'phy', phy, 'set', 'netns', str(pid)], capture_output=True, timeout=5)
                 if mv.returncode != 0:
                     continue

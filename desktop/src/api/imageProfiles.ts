@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 import { apiRequest } from '@/api/client'
-import type { HostRecord } from '@/types'
+import type { HostRecord, ImageRecipe } from '@/types'
 
 export interface ImageProfile {
   name: string
@@ -180,6 +180,28 @@ export async function pullImage(host: HostRecord, source: ImageSource, name: str
     throw Error(t('无法确认下载结果，请核对镜像列表'))
   }
   return data
+}
+
+// The Docker image ID is the config hash, not the registry manifest digest.
+// Never substitute a mutable tag (even one from the built-in catalog).
+export function pinnedRecipeBase(reference: string) {
+  return /^redroid\/redroid@sha256:[a-f0-9]{64}$/.test(reference)
+}
+
+export async function importRecipeBase(host: HostRecord, recipe: Pick<ImageRecipe, 'base' | 'android' | 'architecture'>,
+  refresh: () => Promise<ImageProfile[] | undefined>) {
+  if (!pinnedRecipeBase(recipe.base)) throw Error(t('镜像版本或引用无效'))
+  const source = { reference: recipe.base, android: String(recipe.android), architecture: recipe.architecture }
+  const result = await pullImage(host, source, '')
+  if (result.reference !== source.reference) throw Error(t('无法确认下载结果，请核对镜像列表'))
+  const matches = (await refresh())?.filter(image => image.reference === source.reference)
+  const image = matches?.[0]
+  if (!image || matches?.length !== 1 || image.name !== result.name || image.image_id !== result.image_id ||
+      String(image.android) !== source.android || imageArchitecture(image) !== imageArchitecture(source) ||
+      image.arm_translation || !usableImage(image)) {
+    throw Error(t('无法确认下载结果，请核对镜像列表'))
+  }
+  return image.name
 }
 
 export const gmsComponents = [

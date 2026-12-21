@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('kilorayDesktop', {
   },
   exportWorkflowPlugin: (request, mode) => ipcRenderer.invoke('workflow:export-plugin', request, mode),
   pickRecipeFiles: (kind) => ipcRenderer.invoke('image:pick-recipe-files', kind),
-  openImageRecipe: () => ipcRenderer.invoke('image:open-recipe'),
+  openImageRecipe: mode => ipcRenderer.invoke('image:open-recipe', mode),
   exportImageRecipe: (recipe) => ipcRenderer.invoke('image:export-recipe', recipe),
   buildImageRecipe: (recipe, host) => ipcRenderer.invoke('image:build-recipe', { recipe, host }),
   onImageBuildProgress: (callback) => {

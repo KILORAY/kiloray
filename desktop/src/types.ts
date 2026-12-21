@@ -193,7 +193,7 @@ declare global {
       exportWorkflowPlugin?(request: import('./flowPlugin').FlowPluginRequest, mode: import('./flowPlugin').SigningMode):
         Promise<import('./flowPlugin').PublishResult>
       pickRecipeFiles(kind: 'apk' | 'wallpaper' | 'overlay'): Promise<RecipeFile[]>
-      openImageRecipe(): Promise<{ recipe: ImageRecipe; files: RecipeFile[] } | null>
+      openImageRecipe(mode?: 'json'): Promise<{ recipe: ImageRecipe; files: RecipeFile[] } | null>
       exportImageRecipe(recipe: ImageRecipe): Promise<{saved:boolean;path?:string}>
       buildImageRecipe(recipe: ImageRecipe, host: Pick<HostRecord, 'ip' | 'port'>): Promise<ImageBuildResult>
       onImageBuildProgress(listener: (stage: ImageBuildStage) => void): () => void

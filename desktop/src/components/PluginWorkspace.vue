@@ -44,7 +44,7 @@
           </div>
           <p v-if="offer.description">{{ offer.description }}</p>
           <details class="details">
-            <summary>{{ $t('插件详情') }} · {{ offer.platforms.map(p => p === 'ios' ? 'iOS' : 'Android').join(' / ') }} · v{{ offer.version }}</summary>
+            <summary>{{ $t('插件详情') }} · {{ offer.platforms.map(p => platformNames[p]).join(' / ') }} · v{{ offer.version }}</summary>
             <div>{{ offer.productId }} · {{ offer.author }}</div>
             <div>{{ $t('发布者公钥指纹') }} <code>{{ offer.publisher }}</code></div>
           </details>
@@ -70,6 +70,13 @@
                   <button type="button" class="sm" @click="$router.push('/cloud')">{{ $t('前往云机管理') }} <ArrowRight :size="14"/></button>
                 </div>
               </template>
+              <div v-else-if="offer.platforms.length > 1" class="page-head">
+                <strong>{{ $t('操作系统') }}</strong>
+                <div class="segmented" role="group" :aria-label="$t('操作系统')">
+                  <button v-for="os in offer.platforms" :key="os" type="button" :data-platform="os"
+                    :aria-pressed="webPlatform === os" @click="webPlatform = os">{{ platformNames[os] }}</button>
+                </div>
+              </div>
               <template v-if="Object.keys(offer.inputs).length">
                 <strong>{{ $t('参数设置') }}</strong>
                 <div class="parameter-grid">
@@ -98,7 +105,10 @@
               <button v-else-if="!grant && offer.mode === 'free' && offer.priceCents === 0" type="button" class="primary" data-acquire :disabled="!!pending" @click="acquire">
                 <LoaderCircle v-if="pending" :size="16" class="spin"/>{{ $t('免费获取') }}
               </button>
-              <small v-else-if="!grant">{{ $t('未授权') }}</small>
+              <button v-else-if="!grant" type="button" data-market-store :disabled="!!pending"
+                :title="$t('需要在官网获取授权')" @click="openPortal('store')">
+                {{ $t('查看授权') }} <ArrowUpRight :size="15"/>
+              </button>
               <button v-else type="submit" class="primary" data-run :disabled="!!pending || (needsDevice && (!targets.length || !consent))">
                 <LoaderCircle v-if="pending" :size="16" class="spin"/><Play v-else :size="16"/>
                 {{ $t('一键运行') }}{{ needsDevice && targets.length ? ' · ' + targets.length : '' }}
@@ -116,7 +126,7 @@
             <label class="field">{{ $t('用户名') }}<input v-model.trim="username" data-username autocomplete="username" spellcheck="false" maxlength="40" required /></label>
             <label class="field">{{ $t('密码') }}<input v-model="password" data-password type="password" autocomplete="current-password" maxlength="256" required /></label>
             <label v-if="factor" class="field">{{ $t('动态验证码或恢复码') }}<input ref="factorInput" v-model.trim="code" autocomplete="one-time-code" maxlength="24" required/></label>
-            <button type="button" class="ghost sm portal" @click="openPortal">{{ $t('前往官网注册账号') }} <ArrowRight :size="14"/></button>
+            <button type="button" class="ghost sm portal" @click="openPortal('creator')">{{ $t('前往官网注册账号') }} <ArrowRight :size="14"/></button>
             <span v-if="error" role="alert">{{ $t(marketError(error)) }}</span>
           </div>
           <div class="modal-foot">
@@ -132,7 +142,7 @@
 </template>
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ArrowRight, BadgeCheck, BatteryCharging, Blocks, CircleUserRound, LoaderCircle, LogOut, Play, RefreshCw, ShieldCheck, X } from 'lucide-vue-next'
+import { ArrowRight, ArrowUpRight, BadgeCheck, BatteryCharging, Blocks, CircleUserRound, LoaderCircle, LogOut, Play, RefreshCw, ShieldCheck, X } from 'lucide-vue-next'
 import { pairedId } from '@/api/client'
 import { market, marketError, type MarketBatch, type MarketState } from '@/api/market'
 import { parseControlValues, permissionLabels, type PluginParams } from '@/api/plugins'
@@ -158,6 +168,8 @@ const offer = computed(() => visible.value.find(o => o.id === selected.value) ||
 const licensed = (id:string) => state.value.licenses.find(l => l.id === id && l.active)
 const grant = computed(() => offer.value && licensed(offer.value.id))
 const needsDevice = computed(() => !!offer.value?.permissions.length)
+const platformNames = { android: 'Android', ios: 'iOS' }
+const webPlatform = ref<keyof typeof platformNames>('android')
 const running = computed(() => batch.value?.jobs.some(j => !['failed','success','unknown','cancelled'].includes(j.status)))
 const rows = computed(() => store.devices.map(d => {
   const host = store.hosts.find(h => h.ip === d.host_ip && h.port === (d.host_port || 18182))
@@ -183,13 +195,14 @@ watch(available, rows => {
 watch(chosen, () => {consent.value = false})
 watch(() => JSON.stringify(offer.value), () => {
   chosen.value = []
+  webPlatform.value = offer.value?.platforms[0] ?? 'android'
   invalid.value = false
   try { values.value = offer.value ? parseControlValues(offer.value, {}) : {} }
   catch { invalid.value = true; values.value = {} }
 })
 
-async function openPortal() {
-  try { await window.kilorayDesktop?.openExternal('https://o0o0o0o0o0o0.xyz/creator') }
+async function openPortal(page: 'creator' | 'store') {
+  try { await window.kilorayDesktop?.openExternal('https://o0o0o0o0o0o0.xyz/' + page) }
   catch { error.value = 'NETWORK' }
 }
 function openLogin() {
@@ -249,6 +262,7 @@ async function start() {
     const params = parseControlValues(o, values.value)
     batch.value = await market('start', {
       id:o.id, revision:o.revision, productId:o.productId, publisher:o.publisher, version:o.version,
+      ...(needsDevice.value ? {} : {platform:webPlatform.value}),
       grants:o.permissions, params, devices:needsDevice.value ? targets.value.map(({d}) =>
         ({ip:d.host_ip, device:d.db_id, created:d.created, name:d.name})) : []
     })

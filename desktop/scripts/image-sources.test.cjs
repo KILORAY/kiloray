@@ -162,6 +162,36 @@ test('pull requires an explicit OCI version or digest and forwards only the desi
   await assert.rejects(apiWith(async () => ({ code: 200, data: { imported: true } })).pullImage(host, custom, ''), /无法确认/)
 })
 
+test('market recipes import the pinned manifest and only select an exact, confirmed host profile', async () => {
+  const digest = require('../../resources/redroid-images.json')['16.0.0_64only-latest'].amd64
+  const recipe = { base: 'redroid/redroid@' + digest, android: 16, architecture: 'amd64' }
+  const profile = { ...base, name: 'pinned16', reference: recipe.base, imported: true, image_id }
+  const calls = []
+  let result = profile
+  const api = apiWith(async (ip, route, body, opts) => {
+    assert.equal(ip, host.ip)
+    assert.equal(opts.port, host.port)
+    assert.equal(route, '/v1/pull_image')
+    calls.push(body)
+    return { code: 200, data: result }
+  })
+  const run = catalog => api.importRecipeBase(host, recipe, async () => catalog)
+  for (const reference of [base.reference, 'redroid/redroid@sha256:123', 'example/base@' + digest]) {
+    await assert.rejects(api.importRecipeBase(host, { ...recipe, base: reference }, async () => []), /无效/)
+  }
+  assert.equal(calls.length, 0)
+  assert.equal(await run([base, profile]), 'pinned16')
+  assert.deepEqual(calls, [{ reference: recipe.base, android: '16', name: '' }])
+  for (const rows of [undefined, [], [profile, profile], [{ ...base, image_id: digest }],
+    ...[{ name: 'changed' }, { reference: base.reference }, { android: '15' }, { disabled: true },
+      { image_id: undefined }, { image_id: digest }, { architecture: 'arm64' }].map(diff => [{ ...profile, ...diff }])
+  ]) await assert.rejects(run(rows), /核对镜像列表/)
+  for (const diff of [{ reference: base.reference }, { architecture: 'arm64' }, { android: '15' }]) {
+    result = { ...profile, ...diff }
+    await assert.rejects(run([profile]), /核对镜像列表/)
+  }
+})
+
 test('only POST /v1/pull_image extends the remote timeout', t => {
   const { forward } = require('../electron/secure-transport.cjs')
   const http = require('node:http')

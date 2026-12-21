@@ -12,7 +12,7 @@
 | 服务依赖 | Python 3.10+、Node.js 18+（`/usr/bin/node`）、Bash、ADB、OpenSSL、kmod 和 mount。直连模式还需 ip 命令 |
 | 权限与网络 | 安装时需要 root 权限。按需访问系统软件源和镜像仓库 |
 
-**请在部署前安排维护时间。** Android 容器使用特权模式。安装器可通过 apt 或 dnf 补充依赖，加载网络及设备模块，尝试设置虚拟无线网络。若镜像仓库无法直连且尚未设置镜像加速源，安装器可能写入 `/etc/docker/daemon.json` 并重启 Docker。这会影响同机其他容器。请事先审查[安装脚本](installer.py)并备份主机配置。
+**请在部署前安排维护时间。** Android 容器使用特权模式。安装器可通过 apt 或 dnf 补充依赖，加载网络及设备模块。未指定 `--no-pull` 时，若无法直连 Docker Hub，且主机上没有运行中的容器和已有的 `/etc/docker/daemon.json`，安装器可能新建镜像加速配置并重启 Docker。请事先审查[安装脚本](installer.py)并备份主机配置。
 
 ## 在线安装或升级
 
@@ -87,6 +87,7 @@ sudo kiloray pair
 | `--android 14` | 指定要准备的 Android 版本，详情见下文 |
 | `--with-ashmem` | 缺少对应设备时，预先使用 DKMS 构建兼容模块，需要匹配当前内核的开发包 |
 | `--no-deps` | 跳过常规依赖安装，需预装运行依赖 |
+| `--with-virtual-wifi` | 在专用主机启用虚拟 Wi-Fi。默认关闭，依赖和限制见下文 |
 | `--no-pull` | 基础镜像必须已经在本机，仍可能访问系统软件源 |
 
 未指定 `--with-ashmem` 时，镜像准备失败且宿主缺少 `/dev/ashmem` 也可能触发自动安装兼容模块和重试。请遵守主机的模块签名要求。
@@ -112,6 +113,13 @@ bash deploy/linux/setup-x86-linux-host.sh --ssh HOST_IP --el9
 ```
 
 若首次安装提示缺少内存压力统计 PSI，可在允许重启的维护窗口为第二条命令追加 `--reboot-if-needed`。符合条件时会写入 `psi=1` 并重启一次，SSH 将中断。重新连接后用 `sudo journalctl -fu kiloray-resume` 跟踪续装。已有部署、运行中的容器或不匹配的默认内核会阻止自动重启。
+
+### 虚拟 Wi-Fi
+
+仅在专用主机上按需使用 `--with-virtual-wifi`。预先安装 `iw`、`hostapd`、`dnsmasq`、`iptables`、`ip`、`nsenter`，确保已开启 IPv4 转发，且 `10.188.0.0/24` 可用、内核支持 `mac80211_hwsim` 且该模块尚未加载。只会分配由本服务创建并核对过的虚拟网卡。
+
+升级时，若检测到原样保留的 1.0.1 热点脚本与服务单元，会取消旧版热点的开机自启，保留当前运行的服务。此时若同时启用新版热点，将在下次启动主机后生效。可通过 `systemctl status kiloray-wifi.service` 核对。
+
 
 ## 配对与网络
 

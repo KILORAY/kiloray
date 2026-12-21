@@ -7,7 +7,8 @@
           <div class="recipe-host">{{ $t('定制镜像') }}<small :aria-label="$t('打包主机')">{{ hostLabel(host) }}</small></div>
         </div>
         <div class="resource-tools">
-          <button class="ghost sm" :aria-label="$t('打开构建包')" :disabled="busy" @click="openKit"><FolderOpen :size="15" />{{ $t('打开构建包') }}</button>
+          <button class="ghost sm" :aria-label="$t('打开配方')" :disabled="busy" @click="openKit('json')"><File :size="15" />{{ $t('打开配方') }}</button>
+          <button class="ghost sm" :aria-label="$t('打开构建包')" :disabled="busy" @click="openKit()"><FolderOpen :size="15" />{{ $t('打开构建包') }}</button>
           <button class="ghost" :aria-label="$t('关闭')" :disabled="busy" @click="close"><X :size="16" /></button>
         </div>
       </div>
@@ -146,7 +147,12 @@
           <FolderOutput :size="15" />{{ $t('导出构建包') }}
         </button>
         <button :disabled="busy" @click="close">{{ $t('取消') }}</button>
-        <button class="primary" :aria-label="$t('打包并导入')" :disabled="busy || !!invalid || !!buildBlocked" @click="build">
+        <button v-if="canImportBase" class="primary" :disabled="busy"
+          :aria-busy="downloading" :aria-label="$t('下载并导入')" @click="importBase">
+          <LoaderCircle v-if="downloading" class="spin" :size="15" />
+          <PackagePlus v-else :size="15" />{{ downloading ? $t('下载中…') : $t('下载并导入') }}
+        </button>
+        <button v-else class="primary" :aria-label="$t('打包并导入')" :disabled="busy || !!invalid || !!buildBlocked" @click="build">
           <PackagePlus :size="15" />{{ $t('打包并导入') }}
         </button>
       </div>
@@ -163,11 +169,11 @@ import {
   Disc3, File, FilePlus2, Files, FolderOpen, FolderOutput, Image as ImageIcon, Layers,
   LoaderCircle, MinusCircle, Package, PackagePlus, Plus, X
 } from 'lucide-vue-next'
-import { imageArchitecture, imageOption, usableImage, type ImageProfile } from '@/api/imageProfiles'
+import { imageArchitecture, imageOption, importRecipeBase, pinnedRecipeBase, usableImage, type ImageProfile } from '@/api/imageProfiles'
 import { useAppStore } from '@/stores/appStore'
 import type { HostRecord, ImageBuildStage, ImageRecipe, RecipeFile } from '@/types'
 
-const props = defineProps<{ images: ImageProfile[]; host: HostRecord }>()
+const props = defineProps<{ images: ImageProfile[]; host: HostRecord; refresh: () => Promise<ImageProfile[] | undefined> }>()
 const emit = defineEmits<{ close: []; imported: [name: string] }>()
 const store = useAppStore()
 const tabs = [
@@ -264,13 +270,24 @@ const launcher = ref('')
 const overlays = ref<Array<{ file: RecipeFile; target: string; executable: boolean }>>([])
 const reopened = ref(false)
 const changed = computed(() => verifyGms.value || reopened.value || apps.value.length || wallpaper.value || launcher.value || locale.value || country.value || timezone.value || overlays.value.length)
-const buildBlocked = computed(() => {
+const missingBase = computed(() => reopened.value && !profile.value && pinnedRecipeBase(customBase.value))
+const downloading = ref(false)
+const hostBlocker = computed(() => {
   const health = store.health[props.host.id]
   if (!health) return '正在检查主机…'
   if (!health.online) return '请连接目标主机后再打包'
   if (health.docker_status === false) return '请先启动主机的容器服务'
   if (health.image_build_version !== 1) return '请更新主机服务以启用打包，或导出构建包'
   if (!window.kilorayDesktop?.buildImageRecipe || !window.kilorayDesktop?.onImageBuildProgress) return '请使用新版桌面客户端打包'
+  if (missingBase.value && health.architecture && imageArchitecture(health) !== imageArchitecture({ architecture: architecture.value })) {
+    return '配方与主机架构不符，请更换主机或配方'
+  }
+  return ''
+})
+const canImportBase = computed(() => missingBase.value && !hostBlocker.value)
+const buildBlocked = computed(() => {
+  if (hostBlocker.value) return hostBlocker.value
+  if (missingBase.value) return '请先导入配方指定的基础镜像'
   if (!profile.value) return '请从主机镜像列表选择基础镜像，或导出构建包'
   if (props.images.some(image => image.reference === tag.value)) return '标签已存在，请使用新的版本号'
   return ''
@@ -332,7 +349,7 @@ watch([selected, base, android, architecture, tag, includeGms, requireGms, apps,
 function problem(e: unknown) {
   return e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : '操作未完成'
 }
-async function openKit() {
+async function openKit(mode?: 'json') {
   if (busy.value) return
   if ((changed.value || selected.value !== (profiles.value[0]?.key || 'custom') || customBase.value ||
     tag.value !== initialTag || (!profile.value && (android.value !== 16 || architecture.value !== 'arm64'))) &&
@@ -341,7 +358,7 @@ async function openKit() {
   error.value = ''
   try {
     if (!window.kilorayDesktop?.openImageRecipe) throw Error('当前客户端无法打开构建包')
-    const kit = await window.kilorayDesktop.openImageRecipe()
+    const kit = await window.kilorayDesktop.openImageRecipe(mode)
     if (!kit) return
     const { recipe, files } = kit
     const byId = new Map(files.map(file => [file.id, file]))
@@ -361,7 +378,8 @@ async function openKit() {
     customBase.value = recipe.base
     android.value = recipe.android
     architecture.value = recipe.architecture
-    tag.value = /:v\d+$/.test(recipe.tag)
+    // A standalone recipe is a new image. Only reopen kits as a subsequent version.
+    tag.value = mode === 'json' ? recipe.tag : /:v\d+$/.test(recipe.tag)
       ? recipe.tag.replace(/\d+$/, n => String(BigInt(n) + BigInt(1))) : recipe.tag + '-next'
     locale.value = recipe.locale || ''
     country.value = recipe.country || ''
@@ -374,6 +392,22 @@ async function openKit() {
     activate(0)
   } catch (e) { error.value = problem(e) }
   finally { busy.value = false }
+}
+async function importBase() {
+  if (busy.value || !canImportBase.value) return
+  busy.value = downloading.value = true
+  error.value = ''
+  window.addEventListener('beforeunload', guardBuild)
+  try {
+    const requested = recipe()
+    const name = await importRecipeBase(props.host, requested, props.refresh)
+    selected.value = 'profile:' + name
+    requireGms.value = requested.require_gms === true
+  } catch (e) { error.value = problem(e) }
+  finally {
+    window.removeEventListener('beforeunload', guardBuild)
+    busy.value = downloading.value = false
+  }
 }
 async function pick(kind: 'apk' | 'wallpaper' | 'overlay') {
   if (busy.value) return

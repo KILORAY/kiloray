@@ -143,7 +143,8 @@ test('caps parallel work across hosts and derives platform from each device ID',
   const state = { ...accountState,
     offers: [{ ...offer, permissions: ['screen.hash'], platforms: ['android', 'ios'] }],
     licenses: [{ ...grant, concurrency: 20 }] }
-  const input = { ...batch(6), grants: ['screen.hash'] }
+  // A caller-provided platform cannot override the actual device OS.
+  const input = { ...batch(6), grants: ['screen.hash'], platform: 'android' }
   input.devices[0] = device(2, host('c'), 'IOS')
   input.devices[2] = device(2, host('c'))
   const result = engine.start(input, state)
@@ -255,12 +256,31 @@ test('zero-grant workflow uses the hosted web runner alone and cannot target dev
   const engine = fixture({ web: async () => 0 })
   const state = { ...accountState, offers: [{ ...offer, permissions: [] }] }
   assert.throws(() => engine.start({ ...batch(1), grants: [] }, state), { code: 'INVALID_INPUT' })
+  assert.throws(() => engine.start({ ...batch(0), grants: [], platform: 'ios' }, state), { code: 'INVALID_INPUT' })
   engine.start({ ...batch(0), grants: [] }, state)
   const [row] = await engine.finished()
   assert.equal(row.status, 'success')
   assert.equal(row.result, 0)
   assert.equal(engine.requests.length + engine.issues.length, 0)
   assert.deepEqual(engine.webRuns, [{ id: offer.id, params: command.params, grants: [], platform: 'android' }])
+})
+
+test('dual-platform zero-grant workflow passes the explicitly selected OS to the web runner', async () => {
+  const engine = fixture({ web: ({ platform }) => ({ os: platform }) })
+  const state = { ...accountState, offers: [{ ...offer, permissions: [], platforms: ['android', 'ios'] }] }
+  const input = { ...batch(0), grants: [] }
+  for (const platform of [undefined, null, 'other', ['ios']]) {
+    assert.throws(() => engine.start({ ...input, platform }, state), { code: 'INVALID_INPUT' })
+  }
+  assert.equal(engine.webRuns.length, 0)
+  for (const platform of ['ios', 'android']) {
+    engine.start({ ...input, platform }, state)
+    const [row] = await engine.finished()
+    assert.equal(row.status, 'success')
+    assert.deepEqual(row.result, { os: platform })
+  }
+  assert.deepEqual(engine.webRuns.map(spec => spec.platform), ['ios', 'android'])
+  assert.equal(engine.issues.length + engine.requests.length, 0)
 })
 
 test('never exposes a reflected ticket, bridge key, private host error or invalid progress fields', async () => {

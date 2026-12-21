@@ -193,11 +193,13 @@ function plan(recipe, selected) {
   return { assets, dockerfile, manifest }
 }
 
-async function openRecipe(input, selected) {
+async function openRecipe(input, selected, standalone) {
   const invalid = '无效的 KILORAY 构建包'
-  check((await fs.lstat(input)).isDirectory(), '请选择普通目录')
-  const dir = await fs.realpath(input)
-  const file = await fs.open(path.join(dir, 'kiloray.json'), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  const info = await fs.lstat(input)
+  if (standalone) check(info.isFile() && /\.json$/i.test(input), invalid)
+  else check(info.isDirectory(), '请选择普通目录')
+  const dir = standalone ? null : await fs.realpath(input)
+  const file = await fs.open(standalone ? input : path.join(dir, 'kiloray.json'), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   let data
   try {
     const stat = await file.stat()
@@ -209,6 +211,8 @@ async function openRecipe(input, selected) {
     catch { throw new Error(invalid) }
   } finally { await file.close() }
   check(data?.version === 1 && Array.isArray(data.assets) && data.assets.length <= 65, invalid)
+  // A single-file selection never grants access to adjacent files.
+  check(!standalone || data.assets.length === 0, '含附件的配方请使用「打开构建包」选择整个目录')
   const { base, tag, android, architecture, launcher, locale, country, timezone } = data
   const recipe = { base, tag, android, architecture, launcher, locale, country, timezone, apps: [], overlays: [] }
   check(data.include_gms === undefined || data.include_gms === false, '请在主机打包界面手动选择加入 Google 服务')
@@ -275,9 +279,13 @@ function registerImageRecipe({ ipcMain, dialog, shell, translate = key => key, g
     for (const item of items) selected.set(item.id, item)
     return items.map(({ id, name, size }) => ({ id, name, size }))
   })
-  handle('image:open-recipe', async (win, selected) => {
-    const result = await dialog.showOpenDialog(win, { title: translate('打开构建包'), properties: ['openDirectory'] })
-    return result.canceled ? null : openRecipe(result.filePaths[0], selected)
+  handle('image:open-recipe', async (win, selected, mode) => {
+    check(mode === undefined || mode === 'json', '无效的 KILORAY 构建包')
+    const standalone = mode === 'json'
+    const result = await dialog.showOpenDialog(win, standalone
+      ? { title: translate('打开配方'), properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] }
+      : { title: translate('打开构建包'), properties: ['openDirectory'] })
+    return result.canceled ? null : openRecipe(result.filePaths[0], selected, standalone)
   })
   handle('image:build-recipe', async (win, selected, { recipe, host }) => {
     const { buildImage } = require('./image-build.cjs')

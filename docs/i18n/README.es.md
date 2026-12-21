@@ -103,6 +103,8 @@ De forma predeterminada, la gestión y la transmisión de pantalla usan el puert
 
 ## Ejecutar plugins alojados en la aplicación de escritorio
 
+Los compradores y desarrolladores usan la misma cuenta. Durante el período de registro por invitación se necesita un código válido.
+
 1. Regístrate en el [Centro de desarrollo](https://o0o0o0o0o0o0.xyz/creator). En la aplicación de escritorio, abre **Plugins → Plugins alojados** y pulsa **Iniciar sesión en la tienda** en la esquina superior derecha.
 2. Elige un plugin y revisa el editor, la versión y los permisos. Para conseguir una licencia gratuita, pulsa **Obtener gratis**. La cuenta de la tienda y el emparejamiento de hosts se gestionan por separado. Puedes explorar la tienda antes de añadir un host.
 3. Selecciona los dispositivos que estén encendidos y configura los parámetros. Confirma los permisos de esta ejecución y pulsa **Ejecutar ahora**. La aplicación organiza los dispositivos en lotes según el límite de la licencia y ejecuta el plugin en un máximo de cuatro dispositivos a la vez. No tienes que copiar ningún código de ejecución.

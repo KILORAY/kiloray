@@ -68,7 +68,7 @@
       </article>
     </section>
     <ImageImportDialog v-if="importing" :key="target" :host="currentHost" @close="importing = false" @imported="afterImport" />
-    <ImageRecipeDialog v-if="customizing" :images="images" :host="currentHost" @close="customizing = false" @imported="afterImport" />
+    <ImageRecipeDialog v-if="customizing" :key="target" :images="images" :host="currentHost" :refresh="load" @close="customizing = false" @imported="afterImport" />
     <CreateCloudModal v-if="repository" :initial-host-id="hostId" :initial-repository="repository"
       @close="repository = undefined" @created="store.refreshAllHosts()" />
   </div>
@@ -123,7 +123,9 @@ async function load() {
   loading.value = true
   try {
     const result = await listImages(host)
-    if (generation === token) images.value = result
+    if (generation !== token) return
+    images.value = result
+    return result
   } catch (e) {
     if (generation === token) {
       images.value = []

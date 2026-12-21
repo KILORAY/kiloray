@@ -45,6 +45,15 @@ ARM64_HAL_PROGRAMS = (
     'resources/health-arm64/kiloray-health-service',
     'resources/wifi-arm64/kiloray-supplicant-service',
 )
+DOCKER_CONFIG = Path('/etc/docker/daemon.json')
+MODULES_LOAD = Path('/etc/modules-load.d')
+WIFI_SCRIPT = Path('/usr/local/lib/kiloray/wifi-ap.sh')
+WIFI_UNIT = 'kiloray-wifi.service'
+LEGACY_WIFI_HASHES = (
+    '43ab3d5c7b475634fb29f37e39b50e86f3bc2562211dd1594d32828659ebf074',
+    '86c323378e9fb0c550fd54b108811a095dd89e5ee16c48166a17a10fc9fb6cc8',
+)
+WIFI_RADIOS = Path('/run/kiloray-wifi/radios')
 DOCKER_MIRRORS = [
     'https://docker.m.daocloud.io',
     'https://docker.1ms.run',
@@ -88,6 +97,7 @@ def parse(argv):
     parser.add_argument('--allow-client', type=ipaddress.IPv4Address)
     parser.add_argument('--reboot-if-needed', action='store_true')
     parser.add_argument('--with-ashmem', action='store_true')
+    parser.add_argument('--with-virtual-wifi', action='store_true')
     parser.add_argument('--no-deps', action='store_true')
     parser.add_argument('--no-pull', action='store_true')
     parser.add_argument('--android', choices=('8', '8.1', '9', '10', '11', '12', '13', '14', '15', '16'))
@@ -136,6 +146,11 @@ def dependencies(args):
     check(sys.version_info >= (3, 10), '需要系统 Python 3.10 或更高版本')
     if args.host or CREDENTIAL.exists():
         check(int(output('systemctl', '--version').split()[1]) >= 247, '公网服务需要 systemd 247 或更高版本')
+    if args.with_virtual_wifi:
+        # Installing a distribution's dnsmasq/hostapd package may start unrelated host services.
+        missing = [name for name in ('iw', 'hostapd', 'dnsmasq', 'iptables', 'ip', 'nsenter')
+                   if not shutil.which(name)]
+        check(not missing, '虚拟 Wi-Fi 需要提前安装 ' + ', '.join(missing))
     apt = shutil.which('apt-get')
     packages = []
     for cmd, pkg in [('docker', 'docker.io' if apt else 'moby-engine'), (NODE, 'nodejs'),
@@ -175,18 +190,17 @@ def dependencies(args):
         return
     if not available(*DOCKER, 'info'):
         run('systemctl', 'start', 'docker.service')
-    configure_docker_environment()
+    configure_docker_environment(args.no_pull)
     version = output(*DOCKER, 'version', '--format', '{{.Server.Version}}')
     check(available(*DOCKER, 'info'), '请检查本机 Docker Engine')
     if int(version.split('.')[0]) < 28:
         print('建议升级到 Docker 28 以上，旧版本在同一二层网络可能暴露映射到回环地址的端口。')
 
 
-def configure_docker_environment():
+def configure_docker_environment(no_pull=False):
     """Load netfilter modules needed by Docker 29 on Linux 7+ and add China mirrors if Hub is unreachable."""
     if platform.system() != 'Linux' or os.geteuid() != 0:
         return
-    need_restart = False
     # 1. On Linux 7.x + Docker 29 (e.g. Ubuntu 26.04), ensure xt_tcpudp / nft_compat / nat modules
     #    are loaded so Docker bridge port-forwarding rules succeed on first container start.
     netfilter_mods = ('xt_tcpudp', 'xt_nat', 'xt_MASQUERADE', 'xt_addrtype', 'xt_conntrack',
@@ -195,93 +209,65 @@ def configure_docker_environment():
     for mod in netfilter_mods:
         if subprocess.run(['modprobe', mod], capture_output=True).returncode == 0:
             loaded_mods.append(mod)
-    if loaded_mods and Path('/etc/modules-load.d').is_dir():
+    if loaded_mods and MODULES_LOAD.is_dir():
         try:
-            Path('/etc/modules-load.d/kiloray-netfilter.conf').write_text('\n'.join(loaded_mods) + '\n')
+            (MODULES_LOAD / 'kiloray-netfilter.conf').write_text('\n'.join(loaded_mods) + '\n')
         except OSError:
             pass
-    subprocess.run(['modprobe', 'mac80211_hwsim', 'radios=16'], capture_output=True)
-    # 2. If Docker Hub is unreachable from this host, configure fallback registry mirrors.
-    daemon_path = Path('/etc/docker/daemon.json')
-    try:
-        cfg = json.loads(daemon_path.read_text()) if daemon_path.is_file() else {}
-    except (OSError, ValueError):
-        cfg = {}
-    if isinstance(cfg, dict) and not cfg.get('registry-mirrors'):
-        reachable = False
-        try:
-            with socket.create_connection(('registry-1.docker.io', 443), timeout=3):
-                reachable = True
-        except OSError:
-            reachable = False
-        if not reachable:
-            cfg['registry-mirrors'] = list(DOCKER_MIRRORS)
-            daemon_path.parent.mkdir(parents=True, exist_ok=True)
-            daemon_path.write_text(json.dumps(cfg, indent=2) + '\n')
-            print('检测到直连 Docker Hub 超时，已自动配置国内镜像加速源。', flush=True)
-            need_restart = True
-    if need_restart:
-        run('systemctl', 'restart', 'docker.service')
-    setup_virtual_wifi()
-
-
-def setup_virtual_wifi():
-    """Best-effort setup of host mac80211_hwsim virtual AP (KILORAY-5G) + DHCP for cloud phones."""
-    if platform.system() != 'Linux' or os.geteuid() != 0:
+    # Existing Docker configuration belongs to the operator. Never replace it,
+    # including unreadable files, invalid JSON and dangling symlinks.
+    if no_pull or os.path.lexists(DOCKER_CONFIG):
         return
     try:
-        if Path('/etc/modprobe.d').is_dir():
-            Path('/etc/modprobe.d/kiloray-wifi.conf').write_text('options mac80211_hwsim radios=16\n')
-        if Path('/etc/modules-load.d').is_dir():
-            Path('/etc/modules-load.d/kiloray-wifi.conf').write_text('mac80211_hwsim\n')
+        with socket.create_connection(('registry-1.docker.io', 443), timeout=3):
+            return
     except OSError:
         pass
-    if not any(Path('/sys/class/ieee80211').glob('phy*')):
-        if subprocess.run(['modprobe', 'mac80211_hwsim', 'radios=16'], capture_output=True).returncode != 0:
-            return
-    if not any(Path('/sys/class/ieee80211').glob('phy*')):
+    if output(*DOCKER, 'ps', '-q'):
+        print('Docker 有运行中的容器，已跳过自动配置镜像源和重启。')
         return
-    missing = [pkg for pkg in ('iw', 'hostapd', 'dnsmasq') if not shutil.which(pkg)]
-    if missing:
-        if shutil.which('apt-get'):
-            subprocess.run(['apt-get', 'install', '-y', '-qq', *missing],
-                           env={**os.environ, 'DEBIAN_FRONTEND': 'noninteractive'},
-                           capture_output=True)
-        elif shutil.which('dnf'):
-            subprocess.run(['dnf', 'install', '-y', '-q', *missing], capture_output=True)
-    if not (shutil.which('iw') and shutil.which('hostapd') and shutil.which('dnsmasq')):
+    DOCKER_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with DOCKER_CONFIG.open('x') as out:
+            json.dump({'registry-mirrors': DOCKER_MIRRORS}, out, indent=2)
+            out.write('\n')
+    except FileExistsError:
         return
-    lib_dir = Path('/usr/local/lib/kiloray')
-    lib_dir.mkdir(parents=True, exist_ok=True)
-    ap_script = lib_dir / 'wifi-ap.sh'
-    ap_script.write_text('''#!/usr/bin/env bash
+    print('检测到直连 Docker Hub 超时，已新建镜像加速配置。', flush=True)
+    run('systemctl', 'restart', 'docker.service')
+
+
+WIFI_AP = r'''#!/bin/bash
 set -euo pipefail
-modprobe mac80211_hwsim radios=16 2>/dev/null || true
-AP_PHY=$(ls /sys/class/ieee80211 2>/dev/null | sort -V | head -n1 || true)
-if [[ -z "$AP_PHY" || ! -d "/sys/class/ieee80211/$AP_PHY/device/net" ]]; then
-  exit 0
-fi
-for pidf in /run/kiloray-wifi-hostapd.pid /run/kiloray-wifi-dnsmasq.pid; do
-  if [[ -f "$pidf" ]]; then
-    kill "$(cat "$pidf")" 2>/dev/null || true
-    rm -f "$pidf"
+# Only claim radios created by this invocation on a dedicated host.
+[[ ! -d /sys/module/mac80211_hwsim && ! -e /sys/class/net/kiloray-wifi0 ]] || exit 1
+[[ $(< /proc/sys/net/ipv4/ip_forward) == 1 ]] || exit 1
+routes=$(ip -4 route show root 10.188.0.0/24)
+[[ -z $routes ]] || exit 1
+modprobe --first-time mac80211_hwsim radios=16
+run=/run/kiloray-wifi
+: > "$run/radios.tmp"
+for i in {0..15}; do
+  dev=/sys/devices/virtual/mac80211_hwsim/hwsim$i
+  [[ $(readlink -f "$dev/driver") == */mac80211_hwsim ]] || exit 1
+  phys=("$dev"/ieee80211/phy*)
+  (( ${#phys[@]} == 1 )) || exit 1
+  phy=${phys[0]##*/}
+  [[ $phy =~ ^phy[0-9]+$ && $(readlink -f "/sys/class/ieee80211/$phy/device") == "$dev" ]] || exit 1
+  if (( i == 0 )); then
+    ports=("$dev"/net/*)
+    (( ${#ports[@]} == 1 )) || exit 1
+    AP_IF=${ports[0]##*/}
+    [[ $(readlink -f "/sys/class/net/$AP_IF/phy80211") == "${phys[0]}" ]] || exit 1
+  else
+    printf '%s hwsim%d\n' "$phy" "$i" >> "$run/radios.tmp"
   fi
 done
-systemctl stop hostapd dnsmasq 2>/dev/null || true
-AP_IF=$(ls "/sys/class/ieee80211/$AP_PHY/device/net" 2>/dev/null | head -n1 || true)
-[[ -n "$AP_IF" ]] || exit 0
-echo "$AP_PHY" > /run/kiloray-wifi-ap.phy
-ip link show kiloray-wifi0 >/dev/null 2>&1 || ip link add name kiloray-wifi0 type bridge
-ip addr replace 10.188.0.1/24 dev kiloray-wifi0
+ip link add name kiloray-wifi0 type bridge
+trap 'ip link del kiloray-wifi0 2>/dev/null || true' ERR
+ip addr add 10.188.0.1/24 dev kiloray-wifi0
 ip link set kiloray-wifi0 up
-sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
-iptables -t nat -C POSTROUTING -s 10.188.0.0/24 ! -o kiloray-wifi0 -j MASQUERADE 2>/dev/null || \\
-  iptables -t nat -A POSTROUTING -s 10.188.0.0/24 ! -o kiloray-wifi0 -j MASQUERADE
-iptables -C FORWARD -i kiloray-wifi0 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i kiloray-wifi0 -j ACCEPT
-iptables -C FORWARD -o kiloray-wifi0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \\
-  iptables -A FORWARD -o kiloray-wifi0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
-ip link set "$AP_IF" down 2>/dev/null || true
-cat > /run/kiloray-wifi-hostapd.conf <<EOF
+cat > "$run/hostapd.conf" <<EOF
 interface=$AP_IF
 bridge=kiloray-wifi0
 driver=nl80211
@@ -292,18 +278,20 @@ wmm_enabled=1
 auth_algs=1
 ignore_broadcast_ssid=0
 EOF
-hostapd -B -P /run/kiloray-wifi-hostapd.pid /run/kiloray-wifi-hostapd.conf
-sleep 1
-dnsmasq --port=0 --interface=kiloray-wifi0 --bind-interfaces \\
-  --dhcp-range=10.188.0.10,10.188.0.250,255.255.255.0,12h \\
-  --dhcp-option=option:router,10.188.0.1 \\
-  --dhcp-option=option:dns-server,223.5.5.5,8.8.8.8 \\
-  --pid-file=/run/kiloray-wifi-dnsmasq.pid \\
-  --dhcp-leasefile=/run/kiloray-wifi.leases
-''')
-    ap_script.chmod(0o755)
-    unit = Path('/etc/systemd/system/kiloray-wifi.service')
-    unit.write_text('''[Unit]
+hostapd -B -P "$run/hostapd.pid" "$run/hostapd.conf"
+dnsmasq --conf-file=/dev/null --port=0 --interface=kiloray-wifi0 --bind-interfaces \
+  --dhcp-range=10.188.0.10,10.188.0.250,255.255.255.0,12h \
+  --dhcp-option=option:router,10.188.0.1 \
+  --dhcp-option=option:dns-server,223.5.5.5,8.8.8.8 \
+  --pid-file="$run/dnsmasq.pid" --dhcp-leasefile="$run/dnsmasq.leases"
+iptables -t nat -C POSTROUTING -s 10.188.0.0/24 ! -o kiloray-wifi0 -j MASQUERADE 2>/dev/null || \
+  iptables -t nat -A POSTROUTING -s 10.188.0.0/24 ! -o kiloray-wifi0 -j MASQUERADE
+iptables -C FORWARD -i kiloray-wifi0 -j ACCEPT 2>/dev/null || iptables -A FORWARD -i kiloray-wifi0 -j ACCEPT
+iptables -C FORWARD -o kiloray-wifi0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+  iptables -A FORWARD -o kiloray-wifi0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+mv "$run/radios.tmp" "$run/radios"
+'''
+WIFI_SERVICE = '''[Unit]
 Description=KILORAY Virtual Wi-Fi AP (mac80211_hwsim)
 After=network-online.target docker.service
 Wants=network-online.target
@@ -311,13 +299,45 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+RuntimeDirectory=kiloray-wifi
+RuntimeDirectoryMode=0700
 ExecStart=/usr/local/lib/kiloray/wifi-ap.sh
 
 [Install]
 WantedBy=multi-user.target
-''')
-    subprocess.run(['systemctl', 'daemon-reload'], capture_output=True)
-    subprocess.run(['systemctl', 'enable', '--now', 'kiloray-wifi.service'], capture_output=True)
+'''
+
+
+def setup_virtual_wifi(requested):
+    unit = UNITS / WIFI_UNIT
+    # v1.0.1 enabled this even on hosts with real wireless interfaces. Retire
+    # only the exact unmodified pair at the next boot, never stop running APs.
+    legacy = all(path.is_file() and not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+                 for path, digest in zip((unit, WIFI_SCRIPT), LEGACY_WIFI_HASHES))
+    if legacy:
+        run('systemctl', 'disable', WIFI_UNIT)
+        for path, config in ((MODULES_LOAD / 'kiloray-wifi.conf', 'mac80211_hwsim\n'),
+                             (MODULES_LOAD.parent / 'modprobe.d/kiloray-wifi.conf', 'options mac80211_hwsim radios=16\n')):
+            if path.is_file() and not path.is_symlink() and path.read_bytes() == config.encode():
+                path.unlink()
+        print('已取消旧版虚拟 Wi-Fi 自动启动，当前服务保持运行。')
+    if not requested:
+        return
+    for path, content in ((unit, WIFI_SERVICE), (WIFI_SCRIPT, WIFI_AP)):
+        check(legacy or not os.path.lexists(path) or
+              (path.is_file() and not path.is_symlink() and path.read_bytes() == content.encode()),
+              '保留已有虚拟 Wi-Fi 配置，未覆盖 ' + str(path))
+    install_dir(WIFI_SCRIPT.parent, 0o755)
+    write_atomic(WIFI_SCRIPT, WIFI_AP.encode(), 0o755)
+    write_atomic(unit, WIFI_SERVICE.encode(), 0o644)
+    run('systemctl', 'daemon-reload')
+    if legacy:
+        run('systemctl', 'enable', WIFI_UNIT)
+        print('新版虚拟 Wi-Fi 将在主机下次启动时生效。')
+        return
+    run('systemctl', 'start', WIFI_UNIT)
+    check(WIFI_RADIOS.is_file(), '未能确认专用虚拟网卡，请查看 kiloray-wifi.service 日志')
+    run('systemctl', 'enable', WIFI_UNIT)
     print('已启用宿主机虚拟 Wi-Fi 热点（KILORAY-5G）。', flush=True)
 
 
@@ -523,7 +543,7 @@ def activate(release, args):
         except subprocess.CalledProcessError:
             if not args.with_ashmem and not Path('/dev/ashmem').exists() and (release / 'deploy/linux/ashmem.sh').is_file():
                 print('检测到镜像需要 /dev/ashmem，正在自动安装 DKMS 兼容模块并重试…', flush=True)
-                run('bash', str(release / 'deploy/linux/ashmem.sh'), cwd=release)
+                install_ashmem(release, args)
                 run(PYTHON, '-B', 'deploy/linux/image.py', *options, cwd=release)
             else:
                 raise
@@ -590,10 +610,14 @@ def admin(action):
         print('本机服务正常。' + ('公网入口已通过本地 TLS 检查。' if public else '未启用公网入口。'))
 
 
+def install_ashmem(release, args):
+    run('/bin/bash', 'deploy/linux/ashmem.sh', *(['--no-deps'] if args.no_deps else []), cwd=release)
+
+
 def prepare_kernel(release, args):
     run(PYTHON, '-IBu', 'deploy/linux/kernel.py', cwd=release)
     if args.with_ashmem and not Path('/dev/ashmem').is_char_device():
-        run('/bin/bash', 'deploy/linux/ashmem.sh', *(['--no-deps'] if args.no_deps else []), cwd=release)
+        install_ashmem(release, args)
 
 
 def allow_port(source, port, protocol):
@@ -696,6 +720,7 @@ def main(argv):
         activate(release, args)
         if args.host:
             open_client(args)
+        setup_virtual_wifi(args.with_virtual_wifi)
 
 
 if __name__ == '__main__':

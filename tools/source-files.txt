@@ -85,6 +85,7 @@ desktop/public/brand/kiloray.png
 desktop/public/licenses/codemirror.txt
 desktop/public/licenses/mediabunny.txt
 desktop/scripts/automation-picker.test.cjs
+desktop/scripts/check-electron.cjs
 desktop/scripts/copy-runtime-licenses.cjs
 desktop/scripts/creator-run.test.cjs
 desktop/scripts/discovered-hosts.test.cjs

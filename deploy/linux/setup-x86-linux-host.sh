@@ -14,8 +14,8 @@ if [[ ${1:-} == --ssh ]]; then
   flags=''
   for arg in "$@"; do
     case "$arg" in
-      --el9|--check|--no-pull|--no-deps|--reboot-if-needed|--with-ashmem) flags+=" $arg" ;;
-      *) echo '支持 --el9 --reboot-if-needed --check --no-pull --no-deps --with-ashmem'; exit 2 ;;
+      --el9|--check|--no-pull|--no-deps|--reboot-if-needed|--with-ashmem|--with-virtual-wifi) flags+=" $arg" ;;
+      *) echo '支持 --el9 --reboot-if-needed --check --no-pull --no-deps --with-ashmem --with-virtual-wifi'; exit 2 ;;
     esac
   done
   file=desktop/artifacts/linux/kiloray-linux.run

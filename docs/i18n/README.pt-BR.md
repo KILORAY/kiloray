@@ -103,6 +103,8 @@ Por padrão, o gerenciamento e a transmissão de tela usam a porta TCP 17443. A 
 
 ## Executar plugins hospedados no aplicativo para computador
 
+Compradores e desenvolvedores usam a mesma conta. Durante o cadastro por convite, é necessário um código válido.
+
 1. Cadastre-se na [Central do desenvolvedor](https://o0o0o0o0o0o0.xyz/creator). No aplicativo para computador, abra **Plugins → Plugins hospedados** e clique em **Entrar na loja** no canto superior direito.
 2. Escolha um plugin e confira o publicador, a versão e as permissões. Para receber uma licença gratuita, clique em **Obter grátis**. A conta da loja e o pareamento de hosts são gerenciados separadamente. Você pode navegar pela loja antes de adicionar um host.
 3. Marque os dispositivos ligados e configure os parâmetros. Confirme as permissões para esta execução e clique em **Executar agora**. O aplicativo divide os dispositivos em lotes conforme o limite da licença e executa o plugin em até quatro dispositivos ao mesmo tempo. Você não precisa copiar um código de execução.

@@ -71,7 +71,7 @@ function createBatches({ account, lookup, call = hostCall, delay = pause, pollMs
     return view()
   }
   async function execute(job, input, offer, target) {
-    const platform = job.device ? (job.device.startsWith('IOS') ? 'ios' : 'android') : offer.platforms[0]
+    const platform = job.device ? (job.device.startsWith('IOS') ? 'ios' : 'android') : input.platform
     const spec = { id: offer.id, grants: offer.permissions, params: input.params, platform }
     const send = (op, extra) => {
       if (lookup(job.ip) !== target) throw fail('DISCONNECTED')
@@ -147,6 +147,13 @@ function createBatches({ account, lookup, call = hostCall, delay = pause, pollMs
     check(Array.isArray(input.devices) && input.devices.length <= 256)
     const web = !offer.permissions.length
     check(web ? !input.devices.length : !!input.devices.length)
+    if (web) {
+      // A single-platform plugin has no choice in the UI. A dual-platform
+      // plugin must carry the selected OS through to the ticket request.
+      const platform = input.platform === undefined && offer.platforms.length === 1 ? offer.platforms[0] : input.platform
+      check(offer.platforms.includes(platform))
+      input = { ...input, platform }
+    }
     const targets = new Map(), seen = new Set()
     const jobs = (web ? [{ name: offer.name, ip: '', device: '' }] : input.devices).map(d => {
       if (!web) {

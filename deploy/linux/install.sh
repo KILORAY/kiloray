@@ -11,12 +11,13 @@ no_deps=false
 for arg in "$@"; do
   case "$arg" in
     -h|--help)
-      printf '%s\n' 'sudo bash deploy/linux/install.sh [--host IP或域名] [--port 17443] [--relay-only|--direct] [--with-ashmem] [--android 8.1|9|10|11|12|13|14|15|16] [--arm-translation auto|off|required] [--no-pull] [--no-deps] [--check]' \
+      printf '%s\n' 'sudo bash deploy/linux/install.sh [--host IP或域名] [--port 17443] [--relay-only|--direct] [--with-ashmem] [--with-virtual-wifi] [--android 8.1|9|10|11|12|13|14|15|16] [--arm-translation auto|off|required] [--no-pull] [--no-deps] [--check]' \
         '首次省略 --host 只启动本机服务，升级保留已有公网设置。' \
         '--el9 适配 CentOS Stream 9 专用主机，安装外部驱动、SELinux 策略并要求 ARM64 实测通过。' \
         '--allow-client IPv4 为该客户端放行配对端口。--reboot-if-needed 允许 EL9 首装为 PSI 重启并续装。' \
         '--with-ashmem 仅在内核未提供 ashmem 设备时安装兼容模块。' \
         '首次默认 Android 16。x86_64 自动核验 ARM64 转译，off 跳过，required 要求通过。' \
+        '--with-virtual-wifi 仅在专用主机上启用虚拟热点，需预装 iw、hostapd、dnsmasq、iptables、ip 和 nsenter。' \
         '--check 只读检查环境。--no-pull 不拉取镜像。--no-deps 不安装系统依赖。'
       exit 0 ;;
     --check) readonly_check=true ;;

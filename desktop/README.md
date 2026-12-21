@@ -10,6 +10,8 @@
 
 在项目根目录运行 `./kiloray` 或双击 `desktop/open-desktop.command`。命令支持 `--help` 和 `--version`。macOS 下在项目根目录执行 `npm --prefix desktop run package:mac`，生成 `desktop/artifacts/KILORAY.app`，供本机使用。此构建使用本地临时签名，未进行 Apple 公证。
 
+从源码启动时建议使用 Node.js 22 或 24。若安装后提示 Electron 不完整，请切换至上述版本，在项目根目录执行 `npm --prefix desktop ci` 后重新构建。仅运行前端检查且无需 Electron 时可明确指定 `ELECTRON_SKIP_BINARY_DOWNLOAD=1`。
+
 ## 界面语言
 
 在「设置 → 默认参数 → 界面语言」中选择简体中文、繁體中文、English、日本語、한국어、Español 或 Português (Brasil)。首次启动时按系统偏好选择语言，未匹配时使用英语。选择「跟随系统」可恢复自动选择。

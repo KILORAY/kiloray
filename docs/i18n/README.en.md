@@ -103,6 +103,8 @@ Management and streaming use TCP port 17443 by default. UDP port 7678 is for dis
 
 ## Run hosted plugins in the desktop app
 
+Buyers and developers use the same marketplace account. While registration is invite-only, you need a valid invitation code.
+
 1. Register in the [Developer center](https://o0o0o0o0o0o0.xyz/creator). In the desktop app, open **Plugins → Hosted plugins** and select **Sign in to market** in the upper right.
 2. Choose a plugin and check its publisher, version and permissions. For a free plugin, select **Get for free**. Your marketplace account and host pairings are managed separately. You can browse the marketplace before adding a host.
 3. Select the running devices, set the parameters, review the device permissions for this run and click **Run now**. The client queues devices in batches according to your license, with up to four devices running at once. There is no need to copy a run code.

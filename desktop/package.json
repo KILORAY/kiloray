@@ -9,6 +9,7 @@
   "description": "KILORAY（千曜）— 一机万象。",
   "main": "electron/main.cjs",
   "scripts": {
+    "postinstall": "node scripts/check-electron.cjs",
     "dev": "vite",
     "build": "vite build",
     "package:mac": "npm run build && bash scripts/package-mac.sh",

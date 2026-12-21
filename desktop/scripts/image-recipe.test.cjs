@@ -16,7 +16,7 @@ async function fixture(t) {
   const event = { sender: win.webContents, senderFrame: win.webContents.mainFrame }
   const handlers = {}
   const ui = { dir, file: '', event, handlers,
-    open: () => handlers['image:open-recipe'](event),
+    open: mode => handlers['image:open-recipe'](event, mode),
     pick: kind => handlers['image:pick-recipe-files'](event, kind),
     save: changes => handlers['image:export-recipe'](event, { ...recipe, ...changes })
   }
@@ -76,6 +76,34 @@ test('exports unique non-executed build kit and versioned defaults without leaki
   const reexport = await ui.save({ ...reopened.recipe, tag: 'kiloray/demo:v2' })
   assert.equal(await fs.readFile(path.join(reexport.path, 'Dockerfile'), 'utf8'), dockerfile)
   assert.notEqual((await ui.save({ launcher: 'com.example' })).path, dir)
+})
+
+test('standalone market JSON keeps the exact platform digest and never loads adjacent assets', async t => {
+  const ui = await fixture(t)
+  const digest = require('../../resources/redroid-images.json')['16.0.0_64only-latest'].arm64
+  const manifest = { version: 1, base: 'redroid/redroid@' + digest, android: 16, architecture: 'arm64',
+    tag: 'kiloray/test:v1', locale: 'zh', country: 'CN', timezone: 'Asia/Shanghai', assets: [] }
+  ui.file = path.join(ui.dir, 'kiloray (1).json')
+  await fs.writeFile(ui.file, JSON.stringify(manifest))
+  const reopened = await ui.open('json')
+  assert.deepEqual(reopened.files, [])
+  assert.equal(reopened.recipe.base, manifest.base)
+  assert.equal(reopened.recipe.timezone, manifest.timezone)
+  assert.equal(reopened.recipe.architecture, manifest.architecture)
+  await fs.writeFile(path.join(ui.dir, 'asset-0'), Buffer.from('89504e470d0a1a0a', 'hex'))
+  const assets = [{ slot: 0, kind: 'wallpaper', name: 'example.png' }]
+  await fs.writeFile(ui.file, JSON.stringify({ ...manifest, assets }))
+  await assert.rejects(ui.open('json'), /打开构建包/)
+  await fs.writeFile(ui.file, JSON.stringify({ ...manifest, architecture: 'other' }))
+  await assert.rejects(ui.open('json'), /架构/)
+  await fs.writeFile(ui.file, JSON.stringify(manifest) + ' '.repeat(128 * 1024))
+  await assert.rejects(ui.open('json'))
+  await fs.rename(ui.file, ui.file + '.real')
+  await fs.symlink(ui.file + '.real', ui.file)
+  await assert.rejects(ui.open('json'))
+  await assert.rejects(ui.open('unexpected'))
+  ui.cancel = true
+  assert.equal(await ui.open('json'), null)
 })
 
 test('rejects non-main IPC, unpicked IDs, injection, duplicate tags and invalid defaults', async t => {

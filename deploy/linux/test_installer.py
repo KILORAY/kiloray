@@ -6,6 +6,8 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import shutil
+import re
 import sqlite3
 import subprocess
 import sys
@@ -172,6 +174,74 @@ class TuneTest(unittest.TestCase):
         self.assertEqual(self.sysctl['/proc/sys/vm/swappiness'], 60)
 
 
+class WifiTest(unittest.TestCase):
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        self.root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+        self.radio_root = self.root / 'sys/devices/virtual/mac80211_hwsim'
+        self.phys = self.root / 'sys/class/ieee80211'
+        self.state = self.root / 'run/kiloray-wifi'
+        self.state.mkdir(parents=True)
+        self.radios = self.state / 'radios'
+        forward = self.root / 'proc/sys/net/ipv4/ip_forward'
+        forward.parent.mkdir(parents=True)
+        forward.write_text('1\n')
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        for tool in ('readlink', 'cat', 'mv'):
+            (self.bin / tool).symlink_to(shutil.which(tool))
+        for tool in ('modprobe', 'ip', 'iptables', 'hostapd', 'dnsmasq'):
+            stub = self.bin / tool
+            stub.write_text('#!/bin/bash\necho "${0##*/} $*" >> commands\n')
+            stub.chmod(0o755)
+        self.add_device(0, self.root / 'sys/devices/pci0', 'iwlwifi')
+        for i in range(16):
+            self.add_device(i+1, self.radio_root / f'hwsim{i}', 'mac80211_hwsim')
+
+    def add_device(self, n, device, driver):
+        phy = device / 'ieee80211' / f'phy{n}'
+        phy.mkdir(parents=True)
+        (phy / 'device').symlink_to(device)
+        (self.root / driver).mkdir(exist_ok=True)
+        (device / 'driver').symlink_to(self.root / driver)
+        port = device / 'net' / f'wlan{n}'
+        port.mkdir(parents=True)
+        (port / 'phy80211').symlink_to(phy)
+        self.phys.mkdir(parents=True, exist_ok=True)
+        (self.phys / phy.name).symlink_to(phy)
+        net = self.root / 'sys/class/net'
+        net.mkdir(parents=True, exist_ok=True)
+        (net / port.name).symlink_to(port)
+
+    def launch(self):
+        script = re.sub(r'/(?:sys|run|proc/sys)/', lambda m: '"$LAB"' + m[0], installer.WIFI_AP)
+        return subprocess.run(['/bin/bash', '-c', script], env={'LAB': str(self.root), 'PATH': str(self.bin)},
+                              cwd=self.root, capture_output=True, timeout=10)
+
+    def test_no_preexisting_simulation_or_physical_radio_is_claimed(self):
+        module = self.root / 'sys/module/mac80211_hwsim'
+        module.mkdir(parents=True)
+        self.assertNotEqual(self.launch().returncode, 0)
+        self.assertFalse((self.root / 'commands').exists())
+        module.rmdir()
+        (self.radio_root / 'hwsim0/driver').unlink()
+        self.assertNotEqual(self.launch().returncode, 0)
+        self.assertFalse(self.radios.exists())
+        self.assertNotIn('ip link', (self.root / 'commands').read_text())
+
+    def test_only_new_verified_guest_radios_are_handed_to_the_engine(self):
+        import engine
+        with patch.multiple(engine, WIFI_RADIOS=self.radios, IEEE80211=self.phys, HWSIM_ROOT=self.radio_root):
+            result = self.launch()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('interface=wlan1\n', (self.state / 'hostapd.conf').read_text())
+            self.assertEqual(len(list(engine._guest_radios())), 15)
+            self.radios.write_text('phy0 hwsim1\nphy1 hwsim0\nphy2 hwsim1\nphy3 hwsim2\n')
+            (self.radio_root / 'hwsim1/driver').unlink()
+            self.assertEqual(list(engine._guest_radios()), [('phy3', 'wlan3')])
+
+
 class InstallerTest(unittest.TestCase):
     def setUp(self):
         stack = contextlib.ExitStack()
@@ -182,7 +252,9 @@ class InstallerTest(unittest.TestCase):
         state = self.root / 'var/lib/kiloray'
         stack.enter_context(patch.multiple(installer, PACKAGE=self.package, PREFIX=prefix,
             CURRENT=prefix / 'current', STATE=state, CLI=self.root / 'bin/kiloray',
-            CREDENTIAL=self.root / 'etc/kiloray/public.json', UNITS=self.root / 'units'))
+            CREDENTIAL=self.root / 'etc/kiloray/public.json', UNITS=self.root / 'units',
+            MODULES_LOAD=self.root / 'etc/modules-load.d', DOCKER_CONFIG=self.root / 'etc/docker/daemon.json',
+            WIFI_SCRIPT=self.root / 'lib/wifi-ap.sh', WIFI_RADIOS=self.root / 'radios'))
         stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
         stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
         installer.UNITS.mkdir()
@@ -321,6 +393,94 @@ class InstallerTest(unittest.TestCase):
             installer.main(['--check', '--with-ashmem'])
         self.run.assert_not_called()
         self.assertFalse(installer.STATE.exists())
+
+    def test_network_defaults_preserve_docker_and_skip_wifi(self):
+        config = installer.DOCKER_CONFIG
+        config.parent.mkdir(parents=True)
+        with patch.object(installer.platform, 'system', return_value='Linux'), \
+                patch.object(installer.os, 'geteuid', return_value=0), \
+                patch.object(installer.subprocess, 'run') as probe:
+            for contents in (b'{', b'invalid', b'{"log-level":"debug"}', b'{}'):
+                config.write_bytes(contents)
+                installer.configure_docker_environment()
+                self.assertEqual(config.read_bytes(), contents)
+            config.unlink()
+            installer.configure_docker_environment(no_pull=True)
+            config.symlink_to(self.root / 'missing')
+            installer.configure_docker_environment()
+            self.assertTrue(config.is_symlink())
+            self.assertFalse(config.exists())
+            self.assertNotIn('mac80211_hwsim', str(probe.call_args_list))
+        installer.socket.create_connection.assert_not_called()
+        installer.setup_virtual_wifi(installer.parse([]).with_virtual_wifi)
+        self.run.assert_not_called()
+        self.assertFalse(installer.WIFI_SCRIPT.exists())
+
+    def test_docker_mirrors_only_create_absent_config(self):
+        with patch.object(installer.platform, 'system', return_value='Linux'), \
+                patch.object(installer.os, 'geteuid', return_value=0), \
+                patch.object(installer.subprocess, 'run'), \
+                patch.object(installer.socket, 'create_connection', side_effect=TimeoutError):
+            installer.output.side_effect = ['active-container', '']
+            installer.configure_docker_environment()
+            self.run.assert_not_called()
+            self.assertFalse(installer.DOCKER_CONFIG.exists())
+            installer.configure_docker_environment()
+            installer.configure_docker_environment()
+        self.run.assert_called_once_with('systemctl', 'restart', 'docker.service')
+        self.assertEqual(json.loads(installer.DOCKER_CONFIG.read_text()), {'registry-mirrors': installer.DOCKER_MIRRORS})
+
+    def test_wifi_requires_explicit_request_and_preinstalled_tools(self):
+        args = installer.parse(['--with-virtual-wifi', '--no-deps'])
+        self.assertTrue(args.with_virtual_wifi)
+        with patch.object(installer.sys, 'version_info', (3, 12)), \
+                patch.object(installer.shutil, 'which', return_value=None), self.assertRaisesRegex(RuntimeError, 'hostapd'):
+            installer.dependencies(args)
+        self.run.assert_not_called()
+        with self.assertRaisesRegex(RuntimeError, '专用虚拟网卡'):
+            installer.setup_virtual_wifi(True)
+        self.assertFalse(any('enable' in call.args for call in self.run.call_args_list))
+        installer.WIFI_RADIOS.write_text('phy1 hwsim1\n')
+        installer.setup_virtual_wifi(True)
+        self.run.assert_called_with('systemctl', 'enable', installer.WIFI_UNIT)
+        installer.WIFI_SCRIPT.write_text('custom')
+        with self.assertRaisesRegex(RuntimeError, '未覆盖'):
+            installer.setup_virtual_wifi(True)
+        self.assertEqual(installer.WIFI_SCRIPT.read_text(), 'custom')
+
+    def test_only_unchanged_legacy_wifi_is_retired_without_stopping_services(self):
+        unit = installer.UNITS / installer.WIFI_UNIT
+        unit.write_text('old unit')
+        installer.WIFI_SCRIPT.parent.mkdir()
+        installer.WIFI_SCRIPT.write_text('custom')
+        installer.MODULES_LOAD.mkdir(parents=True)
+        entry = installer.MODULES_LOAD / 'kiloray-wifi.conf'
+        entry.write_text('mac80211_hwsim\n')
+        hashes = tuple(hashlib.sha256(data).hexdigest() for data in (b'old unit', b'old script'))
+        with patch.object(installer, 'LEGACY_WIFI_HASHES', hashes):
+            installer.setup_virtual_wifi(False)
+            self.run.assert_not_called()
+            self.assertTrue(entry.exists())
+            installer.WIFI_SCRIPT.write_text('old script')
+            installer.setup_virtual_wifi(False)
+        self.run.assert_called_once_with('systemctl', 'disable', installer.WIFI_UNIT)
+        self.assertFalse(entry.exists())
+
+    def test_no_deps_reaches_fallback_after_image_failure(self):
+        release = installer.stage()
+        (release / 'deploy/linux/ashmem.sh').write_text('fixture')
+        attempts = []
+        def fail_once(*args, **kwargs):
+            if 'deploy/linux/image.py' in args:
+                attempts.append(args)
+                if len(attempts) == 1:
+                    raise subprocess.CalledProcessError(1, args)
+            self.command(*args, **kwargs)
+        self.run.side_effect = fail_once
+        with patch.object(installer, 'Path', side_effect=lambda path: self.root / path.lstrip('/')):
+            installer.activate(release, installer.parse(['--no-deps']))
+        self.assertEqual(len(attempts), 2)
+        self.run.assert_any_call('/bin/bash', 'deploy/linux/ashmem.sh', '--no-deps', cwd=release)
 
     def test_ashmem_is_opt_in_and_skips_existing_device(self):
         for flags, present, expected in (([], False, False), (['--with-ashmem'], True, False),

@@ -34,6 +34,7 @@
   "设备详情": ["裝置詳情", "Device details", "端末の詳細", "기기 정보", "Detalles del dispositivo", "Detalhes do dispositivo"],
   "重启云机…": ["重啓雲端手機…", "Restart phone…", "端末を再起動…", "기기 다시 시작…", "Reiniciar teléfono…", "Reiniciar celular…"],
   "关闭云机…": ["關閉雲端手機…", "Shut down phone…", "端末を停止…", "기기 종료…", "Apagar teléfono…", "Desligar celular…"],
+  "打开配方": ["打開配方", "Open recipe", "レシピを開く", "레시피 열기", "Abrir receta", "Abrir receita"],
   "打开构建包": ["打開構建包", "Open build kit", "キットを開く", "빌드 키트 열기", "Abrir kit", "Abrir kit"],
   "导出构建包": ["導出構建包", "Export kit", "キットを書き出す", "키트 내보내기", "Exportar kit", "Exportar kit"],
   "系统文件": ["系統檔案", "System files", "システムファイル", "시스템 파일", "Sistema", "Arquivos do sistema"],
