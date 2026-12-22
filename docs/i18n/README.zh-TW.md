@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.2**　主要支援 Android，iOS 支援仍在實驗階段。
+**KILORAY 1.0.3**　主要支援 Android，iOS 支援仍在實驗階段。
 
-此版本可直接開啟映像檔配方、依摘要匯入基礎映像檔，並在桌面版查看託管外掛程式的授權。Linux 主機的虛擬 Wi-Fi 改為視需要啟用（`--with-virtual-wifi`）。
+現在可以批次調整執行中 Android 雲端手機的 CPU 與記憶體。本版新增四種執行模式，支援串流安裝應用程式，投影中斷時也會自動嘗試重新連線。
 
 **商務合作**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -58,7 +58,7 @@
 | 檔案 | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | 適用於搭載 Apple 晶片的 Mac。桌面版採用臨時簽章，尚未通過 Apple 公證 |
-| `KILORAY-1.0.2-win-x64-setup.exe` | Windows x64 桌面版安裝程式。此安裝程式尚未簽署，請先核對 SHA-256，再開啟安裝精靈 |
+| `KILORAY-1.0.3-win-x64-setup.exe` | Windows x64 桌面版安裝程式。此安裝程式尚未簽署，請先核對 SHA-256，再開啟安裝精靈 |
 | `kiloray-linux.run` | 支援 x86_64 與 ARM64 的 Linux 安裝程式，可線上安裝或複製到主機手動安裝 |
 | `KILORAY-source.tar.gz` | 供本機開發使用的原始碼與 SDK。自行打包時可參閱 [Windows 建置說明](../../desktop/README.md#可选的-windows-构建) |
 
@@ -72,7 +72,7 @@
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-使用 root 登入時可省略 `sudo`。僅檢查環境時，在指令末尾加上 `--check`。手動安裝請從 GitHub 下載 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256)。
+使用 root 登入時可省略 `sudo`。僅檢查環境時，在指令末尾加上 `--check`。手動安裝請從 GitHub 下載 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256)。
 
 <details>
 <summary>手動驗證與安裝</summary>

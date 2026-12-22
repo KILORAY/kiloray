@@ -187,8 +187,21 @@ class BackupService:
             if identity in self.app.busy_instances:
                 raise Fault('Instance has an active data operation', 409)
             self.app.busy_instances.add(identity)
+            scheduler = getattr(self.app, 'scheduler', None)
+        lease_ctx = contextlib.nullcontext()
+        if scheduler is not None:
+            try:
+                with self.app.lock:
+                    detail = self.app.owned(self.app.row(identity))
+                if detail.get('State', {}).get('Running'):
+                    lease_ctx = scheduler.protect(identity, reason='backup', ttl=600.0, container=detail)
+            except Fault:
+                pass
         try:
-            yield
+            with lease_ctx:
+                yield
+        except RuntimeError as exc:
+            raise Fault('容器解冻失败，已阻止备份/恢复操作', 503) from exc
         finally:
             with self.app.lock:
                 self.app.busy_instances.discard(identity)

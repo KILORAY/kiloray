@@ -181,9 +181,12 @@ class ExportTests(unittest.TestCase):
         self.names.append('split_config.arm64_v8a.apk')
         stream, mime = self.export()
         writes = []
-        self.api.shell = Mock(return_value={'exit_code':0})
+        def shell(identity, command, **kwargs):
+            output = 'Success: created install session [1]' if 'install-create' in command else 'Success'
+            return dict(exit_code=0, stdout=output, stderr='')
+        self.api.shell = shell
         self.api.push = lambda i,u,d: writes.append(u.file.read())
-        self.api.text = lambda i,cmd: 'Success: created install session [1]' if 'install-create' in cmd else 'Success'
+        self.api.text = lambda i,cmd: 'aarch64\narm64-v8a'
         with stream:
             self.assertEqual(mime, 'application/zip')
             result = self.api.install(A, SimpleNamespace(filename='fixture.apks', file=stream))

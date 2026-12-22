@@ -8,8 +8,44 @@ import re
 import uuid
 from types import SimpleNamespace
 from android_errors import AndroidError
+from android_packages import install_flags, install_receipt
 
 SPECIAL_APPOPS = {'SYSTEM_ALERT_WINDOW': 'allow', 'MANAGE_EXTERNAL_STORAGE': 'allow', 'PROJECT_MEDIA': 'allow'}
+
+
+# Keep resolution and launch in the same generation-checked ADB session.
+# Query the ordered entries directly: resolve-activity may return the system
+# chooser when a package has more than one launcher icon.
+_LAUNCH_PACKAGE = r"""
+PATH=/system/bin
+target=
+for kind in LAUNCHER LEANBACK_LAUNCHER; do
+    category="android.intent.category.$kind"
+    entries=$(cmd package query-activities --components --user current \
+        -a android.intent.action.MAIN -c "$category" -p "$pkg") || exit 1
+    [ "$entries" != 'No activities found' ] || continue
+    target=$(printf '%s\n' "$entries" | awk -F/ -v pkg="$pkg" '
+        NF == 2 && $1 == pkg && $2 ~ /^\.?[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/ { print; exit }')
+    [ -n "$target" ] || exit 1
+    break
+done
+[ -n "$target" ] || exit 44
+since=$(date +%s.%N 2>/dev/null)
+cmd activity start-activity -W --user current -a android.intent.action.MAIN \
+    -c "$category" -f 0x10200000 -n "$target"
+rc=$?
+# Only positive evidence of a fresh failure counts. Redirects, a custom
+# process name or a restricted event buffer are not failures. Never return
+# log records, which may contain exception strings or unrelated user data.
+if [ -n "$since" ]; then
+    timeout 1 logcat -b events -d -T "$since" -v brief am_crash:I am_anr:I '*:S' 2>/dev/null |
+        awk -F, -v pkg="$pkg" '
+            $3 != pkg { next }
+            /^I\/am_crash *\(/ && $0 !~ /,1\]$/ { print "@crash"; exit }
+            /^I\/am_anr *\(/ { print "@anr"; exit }'
+fi
+exit "$rc"
+"""
 
 
 class AppOps:
@@ -21,6 +57,28 @@ class AppOps:
         'package/enabled',
         'permission/get', 'permission/set', 'permission/list_permissions', 'permission/runtime_permissions',
     }
+
+    def launch_package(self, identity, package):
+        command = 'pkg=' + self.quote(self.package(package)) + '\n' + _LAUNCH_PACKAGE
+        result = self.shell(identity, command, checked=False, timeout=25)
+        lines = result['stdout'].splitlines()
+        if result['exit_code'] == 44:
+            raise AndroidError('Package has no launchable activity', 404)
+        if '@crash' in lines:
+            raise AndroidError('Application crashed during startup', 502)
+        if '@anr' in lines:
+            raise AndroidError('Application stopped responding during startup', 504)
+        statuses = [line[7:].strip().lower() for line in lines if line.startswith('Status:')]
+        if 'timeout' in statuses:
+            raise AndroidError('Application startup timed out', 504)
+        # Android also reports Status: ok when it keeps the previous app.
+        # Other warnings (task brought to front or intent delivered) are normal.
+        diagnostic = result['stdout'] + '\n' + result['stderr']
+        if (result['exit_code'] or result.get('truncated') or statuses != ['ok']
+                or re.search(r'^[ \t]*(?:Error\b|[\w.]*Exception\b|Security exception\b|Permission Denial\b|'
+                             r'Warning: Activity not started because\b)', diagnostic, re.M | re.I)):
+            raise AndroidError('Application startup was not confirmed by Android', 502)
+        return True
 
     def _extras_flags(self, extras):
         flags = []
@@ -200,9 +258,11 @@ class AppOps:
         q = self.quote
         try:
             self._download_to_guest(identity, url, staging)
-            output = self.text(identity, 'pm install -r -g ' + q(staging))
-            if 'Success' not in output:
-                raise AndroidError('Android package installation was not confirmed', 502)
+            size = self.text(identity, 'stat -c %s ' + q(staging))
+            if not size.isdecimal():
+                raise AndroidError('Downloaded APK size unavailable', 502)
+            flags = install_flags(self, identity, int(size))
+            output = install_receipt(self, identity, 'pm install -r -g' + flags + ' ' + q(staging))
             return {'android.content.pm.extra.STATUS': 0, 'android.content.pm.extra.LEGACY_STATUS': 1,
                     'android.content.pm.extra.STATUS_MESSAGE': output.strip(), 'installed': True}
         finally:

@@ -1,0 +1,14 @@
+{
+  "sdkVersion": 1,
+  "id": "app.kiloray.page-state-node",
+  "version": "1.0.0",
+  "name": "前台页面状态核对",
+  "kind": "node",
+  "platforms": ["android"],
+  "permissions": ["screen.read"],
+  "inputs": {
+    "expectPackage": { "type": "string", "default": "", "label": "期望前台包名（留空仅读取）" },
+    "expectText": { "type": "string", "default": "", "label": "期望页面文字（选填）" }
+  },
+  "limits": { "timeoutMs": 15000, "maxCalls": 16 }
+}

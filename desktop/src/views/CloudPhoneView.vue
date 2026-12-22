@@ -145,13 +145,13 @@
               <span class="dot" :class="{ off: d.state !== 'running' }" role="img" :aria-label="stateLabel(d.state)"></span>
             </label>
             <button class="preview" @pointerenter="prioritize(devKey(d))" @pointerleave="prioritize('')" @focus="prioritize(devKey(d), true)" :class="{ asleep: d.state !== 'running' }" :style="{ aspectRatio: `${Number(d.width) || 480} / ${Number(d.height) || 854}` }"
-              :disabled="busyKeys.has(devKey(d))" :aria-label="$t(d.state === 'running' ? '打开投屏 {name}' : '启动 {name}', { name: d.name || d.db_id })"
-              @click="d.state === 'running' ? openPhone(d) : singleLifecycle('run', d)">
+              :disabled="busyKeys.has(devKey(d))" :aria-label="$t(d.state === 'running' ? '打开投屏 {name}' : d.state === 'paused' ? '唤醒并打开投屏 {name}' : '启动 {name}', { name: d.name || d.db_id })"
+              @click="(d.state === 'running' || d.state === 'paused') ? openPhone(d) : singleLifecycle('run', d)">
               <DevicePreview v-if="d.state === 'running'" :device="d" :live="live" :allowed="streams.has(devKey(d))" :paused="paused"
                 :interval="focusedPhone && !allLive ? Math.max(interval, 15) : interval" @visibility="report" />
               <span v-else class="preview-off-wrap">
                 <span class="preview-off"><Play :size="20" /></span>
-                <span class="preview-off-text">{{ $t('点击开机') }}</span>
+                <span class="preview-off-text">{{ $t(d.state === 'paused' ? '点击唤醒投屏' : '点击开机') }}</span>
               </span>
               <span v-if="busyKeys.has(devKey(d))" class="preview-working"><LoaderCircle class="working" :size="20" /></span>
               <span v-else-if="d.state === 'running'" class="preview-overlay"><Maximize2 :size="20" /></span>
@@ -193,9 +193,10 @@
               <td class="mono">{{ isRemoteHost(d.host_ip) ? deviceAddress(d) : d.host_ip + ':' + d.adb_port }}</td>
               <td>
                 <div style="display:flex;gap:6px;align-items:center">
-                  <button class="sm ghost" :disabled="busyKeys.has(devKey(d))" :aria-label="$t(d.state === 'running' ? '打开投屏 {name}' : '开机 {name}', { name: d.name || d.db_id })" @click="d.state === 'running' ? openPhone(d) : singleLifecycle('run', d)">
+                  <button class="sm ghost" :disabled="busyKeys.has(devKey(d))" :aria-label="$t(d.state === 'running' ? '打开投屏 {name}' : d.state === 'paused' ? '唤醒并打开投屏 {name}' : '开机 {name}', { name: d.name || d.db_id })" @click="(d.state === 'running' || d.state === 'paused') ? openPhone(d) : singleLifecycle('run', d)">
                     <LoaderCircle v-if="busyKeys.has(devKey(d))" class="working" :size="15" />
                     <template v-else-if="d.state === 'running'"><MonitorPlay :size="15" />{{ $t('投屏') }}</template>
+                    <template v-else-if="d.state === 'paused'"><MonitorPlay :size="15" />{{ $t('唤醒投屏') }}</template>
                     <template v-else><Play :size="15" />{{ $t('开机') }}</template>
                   </button>
                   <button v-if="d.state === 'running'" class="sm ghost" :disabled="busyKeys.has(devKey(d))" @click="singleLifecycle('stop', d)"><Square :size="13" />{{ $t('关机') }}</button>
@@ -323,7 +324,7 @@ const views = [{ id: 'grid', icon: LayoutGrid, label: '网格视图' }, { id: 'l
 const actionTabs = ['设备', '配置', '工具']
 const actionTab = ref(actionTabs[0])
 const configActions = [
-  { mode: 'proxy', label: '代理' }, { mode: 'gps', label: '定位' },
+  { mode: 'resources', label: '资源与策略' }, { mode: 'proxy', label: '代理' }, { mode: 'gps', label: '定位' },
   { mode: 'locale', label: '语言与时区' }, { mode: 'prop', label: '属性' }
 ] as const
 const actionModal = ref<{ mode: ActionMode; targets: DeviceItem[] } | null>(null)
@@ -378,7 +379,7 @@ const selectedRunning = computed(() => selectedDevices.value.filter((d) => d.sta
 
 const onlineHosts = computed(() => store.hosts.filter(h => store.health[h.id]?.online).length)
 const emptyTitle = computed(() => t(store.loadingDevices ? '正在连接工作空间…' : !store.hosts.length ? '暂无主机' : store.devices.length ? '没有匹配的云机' : onlineHosts.value ? '暂无云机' : '主机离线'))
-const states: Record<string, string> = { running: '运行中', stopped: '已关机', exited: '已关机', created: '待启动', paused: '已暂停' }
+const states: Record<string, string> = { running: '运行中', stopped: '已关机', exited: '已关机', created: '待启动', paused: '已冻结' }
 function stateLabel(state: string) { return states[state] ? t(states[state]) : state }
 function clearScope() { store.selectedHostId = 'all'; store.selectedGroupId = 'all' }
 function clearFilters() { keyword.value = ''; stateFilter.value = 'all'; clearScope() }
@@ -444,18 +445,54 @@ async function showDeviceMenu(device: DeviceItem) {
 }
 const iosViewer = ref<DeviceItem | null>(null)
 async function openPhone(d: DeviceItem, preset?: 'compact' | 'regular' | 'fit') {
-  if (d.state !== 'running') {
+  let target = d
+  if (target.state === 'paused') {
+    const key = devKey(target)
+    if (busyKeys.has(key)) return
+    busyKeys.add(key)
+    try {
+      const port = target.host_port || 18182
+      const wakeRes = await apiRequest(target.host_ip, '/container_api/v1/wake', { db_id: target.db_id }, { port, timeoutMs: 15000 })
+      if (wakeRes.code !== 200) {
+        store.notify(wakeRes.msg || t('云机解冻失败，请稍后重试'), 'err')
+        return
+      }
+      // Wait briefly until inventory reports running + stream/relay ready so WebSocket upgrades cleanly (101).
+      const deadline = Date.now() + 6000
+      while (Date.now() < deadline) {
+        const inv = await apiRequest(target.host_ip, '/container_api/v1/get_db', {}, { port, timeoutMs: 5000 })
+        const fresh = (inv.data?.list || []).find((item: any) => item.db_id === target.db_id)
+        if (fresh && fresh.state === 'running' && (fresh.stream_ready === true || fresh.relay_ready === true)) {
+          target = {
+            ...target,
+            ...fresh,
+            host_ip: d.host_ip,
+            host_port: d.host_port,
+            host_address: d.host_address
+          }
+          break
+        }
+        await new Promise((resolve) => setTimeout(resolve, 250))
+      }
+      await store.refreshAllHosts()
+    } catch (e: any) {
+      store.notify(e?.message || t('云机唤醒失败，请稍后重试'), 'err')
+      return
+    } finally {
+      busyKeys.delete(key)
+    }
+  } else if (target.state !== 'running') {
     store.notify(t('请先启动云机再打开投屏'), 'info')
     return
   }
   try {
     if (!window.kilorayDesktop) {
-      if (d.os_type === 'ios') { iosViewer.value = d; return }
+      if (target.os_type === 'ios') { iosViewer.value = target; return }
       throw Error()
     }
     await window.kilorayDesktop.openPhoneWindow({
-      hostIp: d.host_ip, port: d.host_port || 18182, dbId: d.db_id, name: d.name || d.db_id,
-      width: Number(d.width) || 480, height: Number(d.height) || 854, preset
+      hostIp: target.host_ip, port: target.host_port || 18182, dbId: target.db_id, name: target.name || target.db_id,
+      width: Number(target.width) || 480, height: Number(target.height) || 854, preset
     })
   } catch { store.notify(t('独立窗口打开失败，请重试或重新打开客户端'), 'err') }
 }
@@ -627,10 +664,25 @@ async function exportBackup(d: DeviceItem) {
   catch { store.notify(t('未能打开备份下载'), 'err') }
 }
 
+let syncTimer: number | undefined
+function autoSyncInventory() {
+  if (!document.hidden && !store.loadingDevices && store.hosts.length) {
+    store.refreshAllHosts()
+  }
+}
+function onVisibilityChange() {
+  if (!document.hidden) autoSyncInventory()
+}
 onMounted(() => {
   window.addEventListener('kiloray:create-cloud', createFromMenu)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  syncTimer = window.setInterval(autoSyncInventory, 8000)
 })
-onBeforeUnmount(() => { window.removeEventListener('kiloray:create-cloud', createFromMenu) })
+onBeforeUnmount(() => {
+  window.removeEventListener('kiloray:create-cloud', createFromMenu)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  if (syncTimer !== undefined) window.clearInterval(syncTimer)
+})
 </script>
 
 <style scoped>

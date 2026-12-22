@@ -105,6 +105,7 @@ class LegacyAPI:
             'bool_macvlan', 'bool_start', 'cert_content', 'cert_hash', 'count', 'country', 'device_type',
             'dns', 'image_repository', 'image', 'locale', 'proxy', 'remark', 'resolution', 'selinux',
             'timezone', 'userProp', 'user_name', 'name', 'width', 'height', 'dpi', 'fps', 'memory',
+            'cpus', 'power_mode',
             'cpuset', 'scdArgs', 'bool_language_country_timezone', 'bool_custom_cert', 'bool_custom_properties',
             'resolutionStr', 'customResolution', 'dnsType', 'macvlan_start_ip', 'bool_ping_disabled',
             'lat', 'lon', 'macvlan_network', 'auto_recover','framework_recover'}
@@ -173,7 +174,7 @@ class LegacyAPI:
         for key in ('width', 'height', 'dpi', 'fps'):
             if key in resolution or key in body:
                 translated[key] = resolution.get(key, body.get(key))
-        for key in ('memory', 'cpuset'):
+        for key in ('memory', 'cpus', 'power_mode', 'cpuset'):
             if key in body:
                 translated[key] = body[key]
         if body.get('dns'):

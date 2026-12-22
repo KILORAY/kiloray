@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.2** · 주력 플랫폼은 Android입니다. iOS는 실험적으로 지원합니다.
+**KILORAY 1.0.3** · 주력 플랫폼은 Android입니다. iOS는 실험적으로 지원합니다.
 
-이번 버전에서는 레시피 파일을 직접 열고 다이제스트로 지정한 기본 이미지를 가져올 수 있습니다. 호스팅 플러그인의 라이선스도 앱에서 확인할 수 있습니다. Linux 호스트의 가상 Wi-Fi는 필요한 경우 `--with-virtual-wifi`로 켜세요.
+실행 중인 여러 Android 기기의 CPU와 메모리를 한 번에 조정할 수 있습니다. 네 가지 실행 모드와 앱 스트리밍 설치를 지원하며, 화면 전송이 끊기면 자동으로 다시 연결을 시도합니다.
 
 **비즈니스 문의** · Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -58,7 +58,7 @@ Ubuntu 24.04 전용 호스트를 권장합니다. root 권한과 systemd, Docker
 | 파일 | 용도 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Apple Silicon 탑재 Mac용 데스크톱 앱입니다. 임시 서명을 사용하며 Apple 공증을 받지 않았습니다. |
-| `KILORAY-1.0.2-win-x64-setup.exe` | Windows x64용 데스크톱 앱 설치 프로그램입니다. 서명되지 않았으므로 실행하기 전에 SHA-256 해시를 확인하세요. |
+| `KILORAY-1.0.3-win-x64-setup.exe` | Windows x64용 데스크톱 앱 설치 프로그램입니다. 서명되지 않았으므로 실행하기 전에 SHA-256 해시를 확인하세요. |
 | `kiloray-linux.run` | x86_64 및 ARM64용 Linux 설치 프로그램입니다. 온라인으로 설치하거나 대상 호스트에 복사해 직접 설치할 수 있습니다. |
 | `KILORAY-source.tar.gz` | 로컬 개발용 소스 코드와 SDK입니다. 직접 빌드하려면 [Windows 빌드 안내](../../desktop/README.md#可选的-windows-构建)를 참조하세요. |
 
@@ -72,7 +72,7 @@ Ubuntu 24.04 전용 호스트를 권장합니다. root 권한과 systemd, Docker
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-root로 로그인했다면 `sudo`를 생략하세요. 환경만 확인하려면 명령 끝에 `--check`를 추가하세요. 수동 설치에는 GitHub의 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) 파일과 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256) 파일이 필요합니다.
+root로 로그인했다면 `sudo`를 생략하세요. 환경만 확인하려면 명령 끝에 `--check`를 추가하세요. 수동 설치에는 GitHub의 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) 파일과 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256) 파일이 필요합니다.
 
 <details>
 <summary>직접 검증하고 설치하기</summary>

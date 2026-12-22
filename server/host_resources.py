@@ -20,6 +20,9 @@ DEFAULT_IDLE_CPUS = 0.5
 DEFAULT_DEEP_IDLE_CPUS = 0.25
 IDLE_TIMEOUT_SECONDS = 180.0
 DEEP_IDLE_TIMEOUT_SECONDS = 300.0
+FREEZE_TIMEOUT_SECONDS = 900.0
+POWER_MODES = ('performance', 'resident', 'balanced', 'density')
+DEFAULT_POWER_MODE = 'balanced'
 # The wall can request one PNG per minute. Allow for queue and network delays.
 PREVIEW_GRACE_SECONDS = 90.0
 ACTIVE_CPU_SHARES = 1024
@@ -34,7 +37,23 @@ METRIC_FIELDS = ('cpu_percent', 'mem_percent', 'mem_available', 'mem_total', 'sw
 ADMISSION_FIELDS = ('memory_headroom', 'recommended_capacity', 'estimated_max_instances', 'bottleneck',
                     'per_instance_mib', 'boot_limit', 'booting', 'launch_queue', 'admission',
                     'memory_reserve', 'boot_memory', 'reserved_memory', 'scheduler_enabled',
-                    'active_instances', 'idle_instances', 'deep_idle_instances', 'throttled_instances')
+                    'active_instances', 'idle_instances', 'deep_idle_instances', 'frozen_instances',
+                    'protected_instances', 'throttled_instances')
+UNIVERSAL_BOOT_OPTIMIZE_SCRIPT = (
+    'settings put global window_animation_scale 0 >/dev/null 2>&1 || true; '
+    'settings put global transition_animation_scale 0 >/dev/null 2>&1 || true; '
+    'settings put global animator_duration_scale 0 >/dev/null 2>&1 || true; '
+    'settings put global stay_on_while_plugged_in 0 >/dev/null 2>&1 || true; '
+    'settings put secure screensaver_enabled 0 >/dev/null 2>&1 || true; '
+    'for pkg in com.android.bluetooth com.android.devicelockcontroller com.android.rkpdapp '
+    'com.android.statementservice com.android.printspooler com.android.bips '
+    'com.android.dreams.basic com.android.wallpaper.livepicker '
+    'com.android.ondevicepersonalization.services com.android.federatedcompute.services '
+    'com.android.devicediagnostics com.android.adservices.api com.android.traceur '
+    'com.android.managedprovisioning com.android.dynsystem; do '
+    'pm disable-user --user 0 "$pkg" >/dev/null 2>&1 || true; '
+    'am force-stop "$pkg" >/dev/null 2>&1 || true; done'
+)
 # Two counters give a real interval sample even on the first request after service restart.
 PROC_SAMPLE = """set -e
 head -n 1 /proc/stat
@@ -181,8 +200,9 @@ def estimate_capacity(data, *, running_count=0, host_cpus=None, per_instance_mib
 class BootQueue:
     """Single controller process, one in-flight Android boot. Never holds the inventory lock."""
     # The next cold boot must be able to wait through one whole boot lease.
-    def __init__(self, docker, sampler=None, timeout=BOOT_LEASE + 5):
+    def __init__(self, docker, sampler=None, timeout=BOOT_LEASE + 5, on_boot_complete=None):
         self.docker, self.sampler, self.timeout = docker, sampler, timeout
+        self.on_boot_complete = on_boot_complete
         self.condition = threading.Condition()
         self.tickets = collections.deque()
         self.active = None
@@ -248,6 +268,11 @@ class BootQueue:
                 if self.boot == item:
                     self.boot = None
                     self.condition.notify_all()
+            if self.on_boot_complete and info['State'].get('Running'):
+                try:
+                    self.on_boot_complete(item[0], item[1])
+                except Exception:
+                    pass
         finally:
             self.probe_lock.release()
 
@@ -334,6 +359,7 @@ def container_resource_flags(memory_mib, cpus=None, host_cpus=None, *, pids_limi
     return [
         '--cpus', f'{active_cpus:.2f}',
         '--cpu-shares', str(ACTIVE_CPU_SHARES),
+        '--memory-swap', '-1',
         '--memory-reservation', f'{soft_mem}m',
         '--pids-limit', str(pids_limit),
         '--oom-score-adj', str(GUEST_OOM_SCORE_ADJ),
@@ -351,34 +377,47 @@ def android_resource_props(memory_mib, cpus=None):
         'dalvik.vm.heapsize': f'{heap_max}m',
         'dalvik.vm.dex2oat-threads': dex_threads,
         'dalvik.vm.boot-dex2oat-threads': dex_threads,
+        'dalvik.vm.background-dex2oat-threads': '1',
+        'dalvik.vm.dex2oat-minidebuginfo': 'false',
+        'debug.sf.nobootanimation': '1',
         'ro.surface_flinger.max_frame_buffer_acquired_buffers': '2',
         'debug.sf.latch_unsignaled': '1',
     }
 
 
 class ResourceScheduler:
-    """Dynamically throttles idle Android containers via cgroups (light -> deep idle) and restores them on demand."""
+    """Dynamically throttles and freezes idle Android containers via cgroups (active -> idle -> deep_idle -> frozen)."""
 
     def __init__(self, docker, *, idle_timeout=IDLE_TIMEOUT_SECONDS, idle_cpus=DEFAULT_IDLE_CPUS,
                  deep_idle_timeout=DEEP_IDLE_TIMEOUT_SECONDS, deep_idle_cpus=DEFAULT_DEEP_IDLE_CPUS,
-                 on_deep_idle=None, on_wake=None, now=time.monotonic):
+                 freeze_timeout=None, on_deep_idle=None, on_wake=None,
+                 on_freeze=None, on_thaw=None, now=time.monotonic):
         self.docker = docker
         self.idle_timeout = float(idle_timeout)
         self.idle_cpus = float(idle_cpus)
         self.deep_idle_timeout = max(self.idle_timeout, float(deep_idle_timeout))
         self.deep_idle_cpus = float(deep_idle_cpus)
+        self.freeze_timeout = (max(self.deep_idle_timeout, float(freeze_timeout))
+                               if freeze_timeout is not None else None)
         self.on_deep_idle = on_deep_idle
         self.on_wake = on_wake
+        self.on_freeze = on_freeze
+        self.on_thaw = on_thaw
         self.now = now
         self.lock = threading.Lock()
         self.last_active = {}   # identity -> monotonic timestamp
-        self.throttled = set()  # identities currently throttled (light or deep idle)
+        self.throttled = set()  # identities currently throttled (light, deep idle, or frozen)
         self.deep_idle = set()  # subset of throttled in deep idle (Doze + memory trim)
+        self.frozen = set()     # subset of deep_idle frozen via cgroup.freeze (0% CPU)
         self.active_quota = {}  # identity -> float active cpus
         self.observed = set()   # actual CPU shares seen since startup
         self.preview_until = {}  # observation keeps the display on, never the foreground CPU quota
         self.retry_wake = {}     # retry only for the same immutable target
-        self.power_locks = {}    # serialize sleep/wake per guest, outside the scheduler lock
+        self.thaw_backoff = {}   # identity -> monotonic timestamp after a failed thaw
+        self.power_locks = {}    # serialize sleep/wake/freeze/thaw per guest, outside the scheduler lock
+        self.power_modes = {}    # identity -> 'performance' | 'resident' | 'balanced' | 'density'
+        self.leases = {}         # identity -> {lease_id: (reason, monotonic_deadline)}
+        self._lease_seq = 0
 
     def _update_containers(self, targets, cpus, shares):
         try:
@@ -417,21 +456,115 @@ class ResourceScheduler:
                     if self.retry_wake.get(identity) == target:
                         self.retry_wake.pop(identity)
 
+    def _freeze(self, identity, target):
+        if not self.on_freeze:
+            return False
+        with self.lock:
+            guard = self.power_locks.setdefault(identity, threading.RLock())
+        with guard:
+            with self.lock:
+                if self.power_locks.get(identity) is not guard or identity not in self.last_active:
+                    return False
+                if self._desired_tier(identity, self.now()) != 'frozen':
+                    return False
+            try:
+                self.on_freeze(target)
+            except Exception:
+                return False
+            # Re-verify under lock: a concurrent acquire_lease/touch may have raced on_freeze.
+            # If the guest should no longer be frozen, immediately thaw while still holding guard.
+            need_abort_thaw = False
+            with self.lock:
+                if self.power_locks.get(identity) is guard and identity in self.last_active:
+                    if self._desired_tier(identity, self.now()) != 'frozen':
+                        need_abort_thaw = True
+                    else:
+                        self.throttled.add(identity)
+                        self.deep_idle.add(identity)
+                        self.frozen.add(identity)
+                        return True
+                else:
+                    need_abort_thaw = True
+            if need_abort_thaw and self.on_thaw:
+                try:
+                    self.on_thaw(target)
+                except Exception:
+                    with self.lock:
+                        self.throttled.add(identity)
+                        self.deep_idle.add(identity)
+                        self.frozen.add(identity)
+                        self.observed.discard(identity)
+            return False
+
+    def _thaw(self, identity, target):
+        if not self.on_thaw:
+            with self.lock:
+                self.frozen.discard(identity)
+                self.thaw_backoff.pop(identity, None)
+            return True
+        with self.lock:
+            guard = self.power_locks.setdefault(identity, threading.RLock())
+        with guard:
+            try:
+                self.on_thaw(target)
+            except Exception:
+                with self.lock:
+                    self.observed.discard(identity)
+                    self.thaw_backoff[identity] = self.now() + 30.0
+                return False
+            with self.lock:
+                self.frozen.discard(identity)
+                self.thaw_backoff.pop(identity, None)
+            return True
+
+    def freeze(self, identity, *, container):
+        """Explicitly freeze a guest container via cgroup.freeze (0% CPU)."""
+        if not self.on_freeze:
+            return False
+        target = container['Id']
+        with self.lock:
+            guard = self.power_locks.setdefault(identity, threading.RLock())
+        with guard:
+            try:
+                self.on_freeze(target)
+            except Exception:
+                return False
+            with self.lock:
+                self.last_active.setdefault(identity, self.now() - (self.freeze_timeout or self.deep_idle_timeout))
+                self.throttled.add(identity)
+                self.deep_idle.add(identity)
+                self.frozen.add(identity)
+                self.observed.add(identity)
+            return True
+
+    def thaw(self, identity, *, container):
+        """Explicitly thaw a frozen guest container and mark it active."""
+        target = container['Id']
+        if not self._thaw(identity, target):
+            return False
+        self.touch(identity, container=container)
+        return True
+
     def preview(self, identity, active_cpus=None, *, container):
-        """Wake an automatically sleeping display before the first PNG or preview frame."""
+        """Wake an automatically sleeping or frozen display before the first PNG or preview frame."""
         target = container['Id']
         with self.lock:
             self.preview_until[identity] = self.now() + PREVIEW_GRACE_SECONDS
             guard = self.power_locks.setdefault(identity, threading.RLock())
-        # A live preview and a PNG can arrive together. Both wait for the first
-        # wake, even if Docker has already applied the new CPU shares.
+        # A live preview and a PNG can arrive together, or race an in-flight _freeze().
+        # Always check frozen state inside the per-guest guard so a concurrent pause is seen.
         with guard:
             with self.lock:
+                was_frozen = identity in self.frozen or bool(container.get('State', {}).get('Paused'))
+            if was_frozen:
+                if not self._thaw(identity, target):
+                    return False
+            with self.lock:
                 if self.power_locks.get(identity) is not guard:
-                    return
+                    return True
                 shares = container.get('HostConfig', {}).get('CpuShares')
                 cold = identity not in self.observed and identity not in self.throttled
-                deep = identity in self.deep_idle or (cold and shares == DEEP_IDLE_CPU_SHARES)
+                deep = was_frozen or identity in self.deep_idle or (cold and shares == DEEP_IDLE_CPU_SHARES)
                 retry = self.retry_wake.get(identity) == target
                 if deep:
                     self.last_active.setdefault(identity, self.now() - self.deep_idle_timeout)
@@ -439,44 +572,195 @@ class ResourceScheduler:
             if not deep:
                 if retry:
                     self._power(identity, target, sleep=False)
-                return
+                return True
             success = self._update_containers([target], quota, IDLE_CPU_SHARES)
             with self.lock:
                 if identity not in self.last_active or self.power_locks.get(identity) is not guard:
-                    return
+                    return True
                 if success:
                     self.throttled.add(identity)
                     self.deep_idle.discard(identity)
+                    self.frozen.discard(identity)
                 else:
                     self.observed.discard(identity)
                 restore = self._desired_tier(identity, self.now()) == 'active'
             self._power(identity, target, sleep=False)
             if restore:
                 self.touch(identity, container={'Id': target})
+            return True
+
+    def restore_frozen(self, identity, *, container, prev_last_active=None, prev_active_quota=None):
+        """Roll back a failed live operation by restoring original CPU quota, shares, and frozen state.
+        If a task lease became active concurrently, restore the original active CPU quota without re-freezing."""
+        target = container['Id']
+        with self.lock:
+            guard = self.power_locks.setdefault(identity, threading.RLock())
+            if prev_active_quota is not None:
+                self.active_quota[identity] = float(prev_active_quota)
+            active_quota = self.active_quota.get(identity, DEFAULT_ACTIVE_CPUS)
+            deep_quota = min(self.deep_idle_cpus, active_quota)
+        with guard:
+            with self.lock:
+                if self._prune_leases_locked(identity, self.now()):
+                    # A task acquired protection concurrently; never freeze a protected guest.
+                    protected = True
+                else:
+                    protected = False
+            if protected:
+                self._update_containers([target], active_quota, ACTIVE_CPU_SHARES)
+                return False
+            self._update_containers([target], deep_quota, DEEP_IDLE_CPU_SHARES)
+            frozen_ok = False
+            if self.on_freeze:
+                try:
+                    self.on_freeze(target)
+                    frozen_ok = True
+                except Exception:
+                    frozen_ok = False
+            with self.lock:
+                if frozen_ok and self._prune_leases_locked(identity, self.now()):
+                    # Lease raced on_freeze: thaw immediately and keep active with original quota.
+                    need_abort_thaw = True
+                else:
+                    need_abort_thaw = False
+                    fallback_ts = self.now() - (self.freeze_timeout or self.deep_idle_timeout) - 1.0
+                    self.last_active[identity] = prev_last_active if prev_last_active is not None else fallback_ts
+                    self.throttled.add(identity)
+                    self.deep_idle.add(identity)
+                    if frozen_ok:
+                        self.frozen.add(identity)
+                    else:
+                        self.observed.discard(identity)
+            if need_abort_thaw and self.on_thaw:
+                try:
+                    self.on_thaw(target)
+                    self._update_containers([target], active_quota, ACTIVE_CPU_SHARES)
+                except Exception:
+                    with self.lock:
+                        self.frozen.add(identity)
+                        self.observed.discard(identity)
+                return False
+            return frozen_ok
 
     def touch(self, identity, active_cpus=None, *, container=None):
-        """Mark an instance active and immediately restore its active CPU quota if throttled."""
-        need_restore = None
-        was_deep = False
+        """Mark an instance active and immediately thaw/restore its active CPU quota if needed.
+        Returns False if the container was frozen and thawing failed."""
         with self.lock:
             self.last_active[identity] = self.now()
             if active_cpus is not None:
                 self.active_quota[identity] = float(active_cpus)
-            shares = container.get('HostConfig', {}).get('CpuShares') if container else None
-            was_deep = identity in self.deep_idle or shares == DEEP_IDLE_CPU_SHARES
-            if identity in self.throttled or shares in (IDLE_CPU_SHARES, DEEP_IDLE_CPU_SHARES):
-                need_restore = self.active_quota.get(identity, DEFAULT_ACTIVE_CPUS)
-        if need_restore is not None:
-            target = container['Id'] if container else 'kiloray-' + identity
-            success = self._update_containers([target], need_restore, ACTIVE_CPU_SHARES)
+            guard = self.power_locks.setdefault(identity, threading.RLock())
+        # Serialize with any in-flight _freeze() so touch/acquire_lease never returns while
+        # a concurrent docker pause is still completing.
+        with guard:
+            need_restore = None
+            was_deep = False
+            was_frozen = False
             with self.lock:
-                if success:
-                    self.throttled.discard(identity)
-                    self.deep_idle.discard(identity)
-                else:
-                    self.observed.discard(identity)
-            if was_deep:
-                self._power(identity, target, sleep=False)
+                shares = container.get('HostConfig', {}).get('CpuShares') if container else None
+                paused = bool(container.get('State', {}).get('Paused')) if container else False
+                was_frozen = identity in self.frozen or paused
+                was_deep = was_frozen or identity in self.deep_idle or shares == DEEP_IDLE_CPU_SHARES
+                if was_frozen or identity in self.throttled or shares in (IDLE_CPU_SHARES, DEEP_IDLE_CPU_SHARES):
+                    need_restore = self.active_quota.get(identity, DEFAULT_ACTIVE_CPUS)
+            if need_restore is not None:
+                target = container['Id'] if container else 'kiloray-' + identity
+                if was_frozen:
+                    if not self._thaw(identity, target):
+                        return False
+                success = self._update_containers([target], need_restore, ACTIVE_CPU_SHARES)
+                with self.lock:
+                    if success:
+                        self.throttled.discard(identity)
+                        self.deep_idle.discard(identity)
+                        self.frozen.discard(identity)
+                    else:
+                        self.observed.discard(identity)
+                if was_deep:
+                    self._power(identity, target, sleep=False)
+            return True
+
+    def set_power_mode(self, identity, mode):
+        if mode not in POWER_MODES:
+            raise ValueError(f'Unsupported power mode: {mode}')
+        with self.lock:
+            self.power_modes[identity] = mode
+
+    def _prune_leases_locked(self, identity, now):
+        active = self.leases.get(identity)
+        if not active:
+            return False
+        expired = [lid for lid, (_, deadline) in active.items() if deadline <= now]
+        for lid in expired:
+            active.pop(lid, None)
+        if not active:
+            self.leases.pop(identity, None)
+            return False
+        return True
+
+    def is_protected(self, identity, now=None):
+        ts = self.now() if now is None else now
+        with self.lock:
+            return self._prune_leases_locked(identity, ts)
+
+    def acquire_lease(self, identity, reason='task', ttl=600.0, *, container=None):
+        """Protect an instance from idle/deep_idle/freeze while a task is running, waking it if needed.
+        Raises RuntimeError if the container is frozen and thawing fails."""
+        now = self.now()
+        with self.lock:
+            self._lease_seq += 1
+            lease_id = f'lease-{self._lease_seq}'
+            self.leases.setdefault(identity, {})[lease_id] = (str(reason), now + max(1.0, float(ttl)))
+        if not self.touch(identity, container=container):
+            self.release_lease(identity, lease_id)
+            raise RuntimeError('Failed to thaw frozen container')
+        return lease_id
+
+    def renew_lease(self, identity, lease_id, ttl=600.0):
+        """Extend an active (non-expired) task lease deadline. Returns False if missing or already expired."""
+        now = self.now()
+        with self.lock:
+            if not self._prune_leases_locked(identity, now):
+                return False
+            active = self.leases.get(identity)
+            if not active or lease_id not in active:
+                return False
+            reason, _ = active[lease_id]
+            active[lease_id] = (reason, now + max(1.0, float(ttl)))
+            if identity in self.last_active:
+                self.last_active[identity] = now
+            return True
+
+    def release_lease(self, identity, lease_id):
+        with self.lock:
+            active = self.leases.get(identity)
+            if active:
+                active.pop(lease_id, None)
+                if not active:
+                    self.leases.pop(identity, None)
+            if identity in self.last_active:
+                self.last_active[identity] = self.now()
+
+    @contextmanager
+    def protect(self, identity, reason='task', ttl=600.0, *, container=None, auto_renew=True):
+        lease_id = self.acquire_lease(identity, reason=reason, ttl=ttl, container=container)
+        stop = threading.Event()
+        renewer = None
+        if auto_renew and ttl >= 2.0:
+            interval = max(1.0, min(float(ttl) * 0.5, 120.0))
+            def _keep_alive():
+                while not stop.wait(interval):
+                    if not self.renew_lease(identity, lease_id, ttl=ttl):
+                        break
+            renewer = threading.Thread(target=_keep_alive, daemon=True)
+            renewer.start()
+        try:
+            yield lease_id
+        finally:
+            stop.set()
+            if renewer is not None:
+                renewer.join(timeout=1.0)
+            self.release_lease(identity, lease_id)
 
     def forget(self, identity):
         with self.lock:
@@ -484,14 +768,27 @@ class ResourceScheduler:
             self.preview_until.pop(identity, None)
             self.power_locks.pop(identity, None)
             self.retry_wake.pop(identity, None)
+            self.thaw_backoff.pop(identity, None)
+            self.power_modes.pop(identity, None)
+            self.leases.pop(identity, None)
             self.throttled.discard(identity)
             self.deep_idle.discard(identity)
+            self.frozen.discard(identity)
             self.active_quota.pop(identity, None)
             self.observed.discard(identity)
 
     def _desired_tier(self, identity, now):
+        if self._prune_leases_locked(identity, now):
+            return 'active'
+        mode = self.power_modes.get(identity, DEFAULT_POWER_MODE)
+        if mode == 'performance':
+            return 'active'
         elapsed = now - self.last_active[identity]
-        if (elapsed >= self.deep_idle_timeout and self.deep_idle_timeout > self.idle_timeout
+        if (mode == 'density' and self.freeze_timeout is not None and self.on_freeze
+                and elapsed >= self.freeze_timeout and now >= self.preview_until.get(identity, 0)):
+            return 'frozen'
+        if (mode in ('balanced', 'density') and elapsed >= self.deep_idle_timeout
+                and self.deep_idle_timeout > self.idle_timeout
                 and now >= self.preview_until.get(identity, 0)):
             return 'deep_idle'
         if elapsed >= self.idle_timeout:
@@ -499,35 +796,45 @@ class ResourceScheduler:
         return 'active'
 
     def _current_tier(self, identity):
+        if identity in self.frozen:
+            return 'frozen'
         if identity in self.deep_idle:
             return 'deep_idle'
         if identity in self.throttled:
             return 'idle'
         return 'active'
 
-    def reconcile(self, running_instances, host_cpus=None, *, foreground=(), previews=(), resolve=None):
+    def reconcile(self, running_instances, host_cpus=None, *, foreground=(), previews=(),
+                  power_modes=None, preserve=(), resolve=None):
         """Inspect only new guests or pending transitions, then batch equal quotas."""
         now = self.now()
         check = []
         new_background = set()
         running_ids = set(running_instances)
+        keep_ids = running_ids | set(preserve)
         with self.lock:
             for stale in self.last_active.keys() | self.preview_until.keys() | self.power_locks.keys():
-                if stale not in running_ids:
+                if stale not in keep_ids:
                     self.last_active.pop(stale, None)
                     self.preview_until.pop(stale, None)
                     self.power_locks.pop(stale, None)
                     self.retry_wake.pop(stale, None)
+                    self.thaw_backoff.pop(stale, None)
+                    self.power_modes.pop(stale, None)
+                    self.leases.pop(stale, None)
                     self.throttled.discard(stale)
                     self.deep_idle.discard(stale)
+                    self.frozen.discard(stale)
                     self.active_quota.pop(stale, None)
                     self.observed.discard(stale)
             for identity, spec_cpus in running_instances.items():
                 quota = resolve_active_cpus(spec_cpus, host_cpus)
                 self.active_quota[identity] = quota
+                if power_modes and identity in power_modes and power_modes[identity] in POWER_MODES:
+                    self.power_modes[identity] = power_modes[identity]
                 if identity in previews:
                     self.preview_until[identity] = now + PREVIEW_GRACE_SECONDS
-                if identity in foreground:
+                if identity in foreground or self._prune_leases_locked(identity, now):
                     self.last_active[identity] = now
                 elif identity not in self.last_active:
                     new_background.add(identity)
@@ -550,25 +857,34 @@ class ResourceScheduler:
                     if identity not in states:
                         continue
                     target, was_idle = states[identity]
-                    if was_idle == 'deep_idle':
+                    if was_idle == 'frozen':
                         self.throttled.add(identity)
                         self.deep_idle.add(identity)
+                        self.frozen.add(identity)
+                        if identity in new_background and self.last_active[identity] == now:
+                            self.last_active[identity] = now - (self.freeze_timeout or self.deep_idle_timeout)
+                    elif was_idle == 'deep_idle':
+                        self.throttled.add(identity)
+                        self.deep_idle.add(identity)
+                        self.frozen.discard(identity)
                         if identity in new_background and self.last_active[identity] == now:
                             self.last_active[identity] = now - self.deep_idle_timeout
                     elif was_idle:
                         self.throttled.add(identity)
                         self.deep_idle.discard(identity)
+                        self.frozen.discard(identity)
                         # A controller restart must not wake every idle guest.
                         if identity in new_background and self.last_active[identity] == now:
                             self.last_active[identity] = now - self.idle_timeout
                     else:
                         self.throttled.discard(identity)
                         self.deep_idle.discard(identity)
+                        self.frozen.discard(identity)
                 self.observed.add(identity)
                 desired = self._desired_tier(identity, self.now())
                 if desired != self._current_tier(identity):
                     quota = self.active_quota[identity]
-                    if desired == 'deep_idle':
+                    if desired in ('deep_idle', 'frozen'):
                         target_cpus = min(self.deep_idle_cpus, quota)
                     elif desired == 'idle':
                         target_cpus = min(self.idle_cpus, quota)
@@ -579,13 +895,32 @@ class ResourceScheduler:
             'active': ACTIVE_CPU_SHARES,
             'idle': IDLE_CPU_SHARES,
             'deep_idle': DEEP_IDLE_CPU_SHARES,
+            'frozen': DEEP_IDLE_CPU_SHARES,
         }
         for (desired, quota), members in groups.items():
             for offset in range(0, len(members), 32):
                 batch = members[offset:offset + 32]
+                # Thaw any frozen members before updating cgroup shares or waking Android.
+                # If thawing fails for a member, leave it frozen and skip quota/wake updates for it.
+                if desired != 'frozen':
+                    ready_batch = []
+                    now_ts = self.now()
+                    for identity, target in batch:
+                        if identity in self.frozen:
+                            with self.lock:
+                                until = self.thaw_backoff.get(identity, 0.0)
+                            if now_ts < until:
+                                continue
+                            if not self._thaw(identity, target):
+                                continue
+                        ready_batch.append((identity, target))
+                    batch = ready_batch
+                    if not batch:
+                        continue
                 success = self._update_containers([target for _, target in batch], quota, tier_shares[desired])
                 restore = []
                 entered_deep = []
+                entered_frozen = []
                 left_deep = []
                 with self.lock:
                     for identity, target in batch:
@@ -594,11 +929,22 @@ class ResourceScheduler:
                             # Reinspect before retry instead of assuming any result.
                             self.observed.discard(identity)
                         elif identity in self.last_active:
-                            if desired != 'deep_idle' and identity in self.deep_idle:
+                            if desired not in ('deep_idle', 'frozen') and identity in self.deep_idle:
                                 left_deep.append((identity, target))
-                            if desired == 'deep_idle':
+                            if desired == 'frozen':
+                                was_already_deep = identity in self.deep_idle
                                 self.throttled.add(identity)
                                 self.deep_idle.add(identity)
+                                if self.now() - self.last_active[identity] < self.idle_timeout:
+                                    restore.append((identity, target))
+                                else:
+                                    if not was_already_deep:
+                                        entered_deep.append((identity, target))
+                                    entered_frozen.append((identity, target))
+                            elif desired == 'deep_idle':
+                                self.throttled.add(identity)
+                                self.deep_idle.add(identity)
+                                self.frozen.discard(identity)
                                 if self.now() - self.last_active[identity] < self.idle_timeout:
                                     restore.append((identity, target))
                                 else:
@@ -606,14 +952,18 @@ class ResourceScheduler:
                             elif desired == 'idle':
                                 self.throttled.add(identity)
                                 self.deep_idle.discard(identity)
+                                self.frozen.discard(identity)
                                 if self.now() - self.last_active[identity] < self.idle_timeout:
                                     restore.append((identity, target))
                             else:
                                 self.throttled.discard(identity)
                                 self.deep_idle.discard(identity)
+                                self.frozen.discard(identity)
                 # Trigger best-effort Android memory reclaim outside the scheduler lock.
                 for identity, target in entered_deep:
                     self._power(identity, target, sleep=True)
+                for identity, target in entered_frozen:
+                    self._freeze(identity, target)
                 for identity, target in left_deep:
                     self._power(identity, target, sleep=False)
                 # A touch may have raced the idle update while Docker was busy.
@@ -621,14 +971,19 @@ class ResourceScheduler:
                     self.touch(identity, container={'Id': target})
 
     def metrics(self):
+        now = self.now()
         with self.lock:
             total = len(self.last_active)
             throttled = len(self.throttled)
             deep = len(self.deep_idle)
+            frozen = len(self.frozen)
+            protected = sum(1 for i in list(self.leases) if self._prune_leases_locked(i, now))
             return {
                 'scheduler_enabled': True,
                 'active_instances': max(0, total - throttled),
                 'idle_instances': throttled,
                 'deep_idle_instances': deep,
+                'frozen_instances': frozen,
+                'protected_instances': protected,
                 'throttled_instances': throttled,
             }

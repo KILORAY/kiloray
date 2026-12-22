@@ -171,8 +171,14 @@
           <template v-else-if="activeTab === 'files'">
             <div class="row">
               <button class="sm primary" @click="uploadLocalFile">{{ $t('上传文件') }}</button>
-              <button class="sm" @click="installLocalApk">{{ $t('安装应用') }}</button>
+              <input ref="packagePicker" type="file" hidden multiple :accept="androidPackageAccept"
+                @change="installLocalApk(readPackageSelection($event))" />
+              <button class="sm" :disabled="installing" :aria-busy="installing" :title="androidPackageFormats"
+                @click="packagePicker?.click()">
+                <LoaderCircle v-if="installing" class="loading" :size="14" />{{ $t('安装应用') }}
+              </button>
             </div>
+            <div v-if="installError" class="install-error" role="alert">{{ installError }}</div>
             <div class="row" style="margin-top:6px">
               <input v-model.trim="exportPackage" :placeholder="$t('已安装应用的包名')" :aria-label="$t('导出应用包名')" />
               <button class="sm" :disabled="exporting || !exportPackage" @click="exportApk">{{ exporting ? $t('导出中…') : $t('导出应用') }}</button>
@@ -433,6 +439,7 @@ import {
 import { sensorFields, sensorName, sensorError, matchesReading, type SensorInfo } from '@/sensors'
 import TestCameraControl from '@/components/TestCameraControl.vue'
 import { apiRequest, apiUploadFile, base64ToBlob, baseUrl, streamUrl, isRemoteHost } from '@/api/client'
+import { androidPackageAccept, androidPackageFormats, installAndroidPackages, readPackageSelection, splitDroppedFiles } from '@/api/androidPackages'
 import { useAppStore } from '@/stores/appStore'
 import {
   ScrcpyPlayer, projectControl, encodeKeyEvent, encodeRotateEvent, encodeScrollEvent, encodeTextEvent, encodeTouchEvent,
@@ -890,11 +897,26 @@ async function connectStream(attempt = 0) {
     return
   }
   if (!player) {
+    let autoReconnects = 0
     player = new ScrcpyPlayer(canvasEl.value, s => {
       const justConnected = s.connected && !stats.value.connected
       stats.value = s
-      if (justConnected) sizing?.schedule()
-      if (!s.connected) { currentKey = undefined; void stopRecording() }
+      if (justConnected) {
+        autoReconnects = 0
+        sizing?.schedule()
+      }
+      if (!s.connected) {
+        currentKey = undefined
+        void stopRecording()
+        if (s.error && autoReconnects < 5 && retryTimer === null && !document.hidden) {
+          autoReconnects += 1
+          statusText.value = t('视频连接波动，正在自动重连 ({n}/5)…', { n: autoReconnects })
+          retryTimer = window.setTimeout(() => {
+            retryTimer = null
+            void connectStream(0)
+          }, Math.min(5000, 1200 * autoReconnects))
+        }
+      }
       if (s.connected && (s.width !== video.value.width || s.height !== video.value.height)) {
         endPinch()
         void stopRecording()
@@ -1110,16 +1132,8 @@ async function onDropFiles(ev: DragEvent) {
   if (isIos) return
   const dropped = Array.from(ev.dataTransfer?.files || [])
   if (!dropped.length) return
-  const apks = dropped.filter((f) => /\.(apk|xapk)$/i.test(f.name))
-  const others = dropped.filter((f) => !/\.(apk|xapk)$/i.test(f.name))
-  if (apks.length) {
-    store.notify(t('正在安装 {count} 个应用包…', { count: apks.length }), 'info')
-    const form = new FormData()
-    form.append('db_ids', dbId)
-    for (const f of apks) form.append('file', f, f.name)
-    const res = await apiUploadFile(hostIp, '/android_api/v1/upload_file_android_batch', form, port)
-    store.notify(res.code === 200 ? t('拖拽安装完成') : t('安装失败，{message}', { message: res.msg }), res.code === 200 ? 'ok' : 'err')
-  }
+  const { packages, others } = splitDroppedFiles(dropped)
+  if (packages.length) await installLocalApk(packages)
   if (others.length) {
     store.notify(t('正在上传 {count} 个文件到 /sdcard/Download…', { count: others.length }), 'info')
     const form = new FormData()
@@ -1268,14 +1282,24 @@ async function uploadLocalFile() {
   const res = await apiUploadFile(hostIp, '/android_api/v1/upload_file_android_upload', form, port)
   store.notify(res.code === 200 ? t('文件上传成功') : res.msg, res.code === 200 ? 'ok' : 'err')
 }
-async function installLocalApk() {
-  const picked = await window.kilorayDesktop?.pickFile({ multi: true, filters: [{ name: 'APK/XAPK', extensions: ['apk', 'xapk', 'apks'] }] })
-  if (!picked?.length) return
-  const form = new FormData()
-  form.append('db_ids', dbId)
-  for (const p of picked) form.append('file', base64ToBlob(await window.kilorayDesktop!.readFileBase64(p.path)), p.name)
-  const res = await apiUploadFile(hostIp, '/android_api/v1/upload_file_android_batch', form, port)
-  store.notify(res.code === 200 ? t('APK 安装成功') : res.msg, res.code === 200 ? 'ok' : 'err')
+const packagePicker = ref<HTMLInputElement>()
+const installing = ref(false)
+const installError = ref('')
+async function installLocalApk(packages: File[]) {
+  if (!packages.length) return
+  if (installing.value) return store.notify(t('正在安装应用，请稍后重试'), 'err')
+  installing.value = true
+  installError.value = ''
+  try {
+    store.notify(t('正在安装 {count} 个应用包…', { count: packages.length }), 'info')
+    await installAndroidPackages(hostIp, port, [dbId], packages)
+    store.notify(t('APK 安装成功'), 'ok')
+  } catch (error) {
+    installError.value = error instanceof Error ? error.message : t('安装失败')
+    if (!drawerOpen.value || activeTab.value !== 'files') store.notify(installError.value, 'err')
+  } finally {
+    installing.value = false
+  }
 }
 
 function batStatusLabel(st: number) {
@@ -1625,6 +1649,7 @@ onBeforeUnmount(() => {
 .sensor-grid input, .drawer-body select { min-width:0; width:100%; }
 .drawer-body input[type="checkbox"] { width:auto; flex:none; }
 .drawer-body .row { gap:7px; }
+.install-error { color:var(--danger); overflow-wrap:anywhere; user-select:text; }
 .drawer-body div.row { flex-wrap:wrap; }
 .drawer-body .row > button { flex:none; max-width:100%; overflow-wrap:anywhere; }
 .drawer-body .row > input:not([type="checkbox"]) { min-width:64px; }

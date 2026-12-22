@@ -31,6 +31,7 @@ onBeforeUnmount(() => stopAppearance?.())
 }
 .toast {
   display: flex; align-items: center; gap: 9px; max-width: min(420px, calc(100vw - 36px));
+  overflow-wrap: anywhere;
   padding: 9px 14px;
   border-radius: 8px;
   background: var(--card);

@@ -23,9 +23,9 @@
   <a href="https://o0o0o0o0o0o0.xyz/images">镜像市场</a>
 </p>
 
-**KILORAY 1.0.2**　桌面端可直接打开镜像配方、按摘要导入基础镜像和查看托管插件授权。Linux 虚拟 Wi-Fi 按需启用（`--with-virtual-wifi`）。iOS 支持仍在实验阶段。
+**[KILORAY 1.0.3](https://github.com/KILORAY/kiloray/releases/tag/v1.0.3)**　运行中的 Android 云机可以批量调整 CPU 和内存，新增四种运行策略、应用流式安装和投屏断线重连。
 
-**商业合作**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
+[本次更新与下一步计划](https://github.com/KILORAY/kiloray/blob/main/docs/CHANGELOG.md) · [快速部署](#快速部署)
 
 | 你想做什么 | 从这里开始 |
 | --- | --- |
@@ -57,7 +57,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | 适用于 Apple 芯片 Mac 的桌面客户端，使用临时签名，尚未经过 Apple 公证 |
-| `KILORAY-1.0.2-win-x64-setup.exe` | Windows x64 桌面安装程序。安装程序未签名，请先核对 SHA-256，再打开安装向导 |
+| `KILORAY-1.0.3-win-x64-setup.exe` | Windows x64 桌面安装程序。安装程序未签名，请先核对 SHA-256，再打开安装向导 |
 | `kiloray-linux.run` | Linux 安装器，支持 x86_64 和 ARM64，可直接在线安装 |
 | `KILORAY-source.tar.gz` | 本地开发用的源码与 SDK。自行打包可参考 [Windows 构建说明](https://github.com/KILORAY/kiloray/blob/main/desktop/README.md#可选的-windows-构建) |
 
@@ -71,7 +71,7 @@
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-已登录 root 时省略 `sudo`。只检查环境时，在命令末尾追加 `--check`。手动安装请从 GitHub 下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256)。
+已登录 root 时省略 `sudo`。只检查环境时，在命令末尾追加 `--check`。手动安装请从 GitHub 下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256)。
 
 <details>
 <summary>手动校验和安装</summary>

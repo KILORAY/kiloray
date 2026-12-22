@@ -171,6 +171,41 @@ def make_server(app, address=('127.0.0.1', 18192), token=None):
                 return app.clone(body)
             if path == '/container_api/v1/clone_status' and get:
                 return app.clone_status()
+            if path == '/container_api/v1/update_resources' and not get:
+                return app.update_resources(
+                    body.get('db_id'),
+                    memory=body.get('memory'),
+                    cpus=body.get('cpus'),
+                    power_mode=body.get('power_mode'),
+                )
+            if path == '/container_api/v1/wake' and not get:
+                return app.wake_instance(body.get('db_id'))
+            if path == '/container_api/v1/watchdog/status' and get:
+                qs = parse_qs(urlsplit(self.path).query)
+                try:
+                    limit = int(qs.get('limit', ['50'])[0])
+                except ValueError:
+                    limit = 50
+                return app.watchdog_status(limit=limit)
+            if path == '/container_api/v1/watchdog/reset' and not get:
+                return app.watchdog_reset(body.get('db_id'))
+            if path == '/container_api/v1/lease/acquire' and not get:
+                lease_id = app.acquire_task_lease(
+                    body.get('db_id'),
+                    reason=body.get('reason', 'task'),
+                    ttl=body.get('ttl', 600.0),
+                )
+                return {'lease_id': lease_id}
+            if path == '/container_api/v1/lease/renew' and not get:
+                renewed = app.renew_task_lease(
+                    body.get('db_id'),
+                    body.get('lease_id'),
+                    ttl=body.get('ttl', 600.0),
+                )
+                return {'renewed': renewed}
+            if path == '/container_api/v1/lease/release' and not get:
+                app.release_task_lease(body.get('db_id'), body.get('lease_id'))
+                return {'released': True}
             prefix = '/android_api/v1/shell/'
             if path.startswith(prefix) and not get:
                 return app.shell(path[len(prefix):], body.get('cmd'))
@@ -202,6 +237,14 @@ def make_server(app, address=('127.0.0.1', 18192), token=None):
                 return app.import_image_tar(body.get('tar_path'), name=body.get('name'),
                                             android_version=body.get('android', '16'),
                                             arm_translation=body.get('arm_translation'))
+            if path == '/api/images/capabilities' and not get:
+                return app.probe_capabilities(body.get('db_id'))
+            if path == '/api/images/template/prewarm' and not get:
+                return app.prewarm_template(body.get('profile'))
+            if path == '/api/images/template/status' and get:
+                return app.template_status()
+            if path == '/api/images/template/delete' and not get:
+                return app.delete_template(body.get('profile'))
             if path == '/api/images/pull' and not get:
                 p = app.profiles().get(body.get('image'))
                 if p is None:

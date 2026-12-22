@@ -1,0 +1,14 @@
+{
+  "sdkVersion": 1,
+  "id": "app.kiloray.settings-check",
+  "version": "1.0.0",
+  "name": "系统设置巡检",
+  "kind": "workflow",
+  "platforms": ["android"],
+  "permissions": ["app.open", "screen.read", "input.key"],
+  "inputs": {
+    "waitMs": { "type": "integer", "default": 15000, "min": 1000, "max": 60000, "label": "页面等待超时（毫秒）" },
+    "returnHome": { "type": "boolean", "default": true, "label": "完成后返回桌面" }
+  },
+  "limits": { "timeoutMs": 30000, "maxCalls": 32 }
+}

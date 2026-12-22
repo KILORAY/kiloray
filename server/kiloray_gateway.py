@@ -128,13 +128,23 @@ class Gateway:
                     self.captures.pop(row['db_id'], None)
         return result
 
+    def _screenshot_ttl(self):
+        count = len(self.screenshots)
+        if count >= 9:
+            return 10.0
+        if count >= 5:
+            return 5.0
+        return 2.0
+
     def screenshot(self, identity):
         import re
         if not re.fullmatch(r'KILO[A-F0-9]{20}', identity):
             return {'code': 400, 'data': {}, 'msg': 'Invalid instance ID'}
+        now = time.monotonic()
         with self.lock:
+            ttl = self._screenshot_ttl()
             cached = self.screenshots.get(identity)
-            if cached and time.monotonic() - cached[0] < 1:
+            if cached and now - cached[0] < ttl:
                 return cached[1], 'image/png'
             pending = self.captures.get(identity)
             if pending is None:
@@ -144,11 +154,15 @@ class Gateway:
             if pending.wait(5):
                 with self.lock:
                     cached = self.screenshots.get(identity)
-                    if cached and time.monotonic() - cached[0] < 1:
+                    if cached and time.monotonic() - cached[0] < self._screenshot_ttl():
                         return cached[1], 'image/png'
+            if cached and time.monotonic() - cached[0] < 30.0:
+                return cached[1], 'image/png'
             return busy
         try:
-            if not self.capture_slots.acquire(timeout=3):
+            if not self.capture_slots.acquire(timeout=1.5):
+                if cached and time.monotonic() - cached[0] < 30.0:
+                    return cached[1], 'image/png'
                 return busy
             try:
                 return self._capture(identity, ticket)
@@ -209,7 +223,11 @@ class Gateway:
               data=None if body is None else json.dumps(body).encode(), headers=headers)
         try:
             # Image import can spend 600s loading and another 25s inspecting.
-            timeout = 840 if path == '/api/images/build' else 660 if path == '/api/images/import' else 40
+            timeout = (840 if path == '/api/images/build'
+                       else 660 if path == '/api/images/import'
+                       else 240 if path == '/container_api/v1/clone'
+                       else 180 if path == '/api/images/template/prewarm'
+                       else 40)
             if path == '/api/images/install':
                 timeout = 1790
             elif path == '/api/images/verify_translation':
@@ -500,6 +518,17 @@ class Gateway:
         if path == '/container_api/v1/clone' and method == 'POST':
             return self.call(path, body)
         if path == '/container_api/v1/clone_status' and method == 'GET':
+            return self.call(path)
+        if path in ('/container_api/v1/update_resources', '/container_api/v1/wake',
+                        '/container_api/v1/watchdog/reset') and method == 'POST':
+            return self.call(path, body)
+        if path == '/container_api/v1/watchdog/status' and method == 'GET':
+            return self.call(raw_path)
+        if path == '/api/images/capabilities' and method == 'POST':
+            return self.call(path, body)
+        if path in ('/api/images/template/prewarm', '/api/images/template/delete') and method == 'POST':
+            return self.call(path, body)
+        if path == '/api/images/template/status' and method == 'GET':
             return self.call(path)
         if re.fullmatch(r'/container_api/v1/rename/KILO[A-F0-9]{20}/.+', path) and method == 'GET':
             return self.call(path)

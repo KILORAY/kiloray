@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'server'))
 from project_layout import source_path
 from runtime_identity import COMPONENT_FILES
 import digitalis
-RELEASE = '1.0.2'
+RELEASE = '1.0.3'
 SCRCPY = '7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0'
 WS_ARCHIVE = 'bc7bd97fb06c7ab1c8f9e7150f39d481813f1b81511f33fa93bc9707a4fd3a69'
 HEADER = r'''#!/bin/bash
@@ -98,7 +98,7 @@ def files():
     names.update('deploy/linux/el9/' + name for name in ('setup.sh', 'kernel.patch', 'filecon.c', 'init.rc', 'zygote.rc',
                  'kiloray_binder.cil', 'kiloray_properties.cil', 'verify-mapping.py', 'COPYING'))
     names.update('deploy/linux/' + name for name in ('install.sh', 'installer.py', 'kernel.py', 'image.py', 'ashmem.sh', 'redroid-modules-1ec533f.tar.gz',
-                  'pair.py', 'relay.py', 'tune.py', 'kiloray-relay.service', 'kiloray', 'kiloray-control.service', 'kiloray-host.service',
+                  'pair.py', 'relay.py', 'tune.py', 'ksm_init.c', 'kiloray-relay.service', 'kiloray', 'kiloray-control.service', 'kiloray-host.service',
                   'kiloray-public.service', 'kiloray-kernel.service'))
     names.update('resources/framework/' + n for n in ('FrameworkBridge.java', 'classes.dex', 'manifest.json'))
     names.update(('resources/gms/README.md', 'build-x86-arm-image.py', 'x86-arm-translation.Dockerfile',

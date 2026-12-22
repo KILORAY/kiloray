@@ -141,7 +141,7 @@
           <div class="field">
             <label>{{ $t('分发方式') }}</label>
             <select v-model="source" :disabled="busy" @change="receipts = []">
-              <option value="local">{{ $t('安装本地 APK / XAPK') }}</option>
+              <option value="local">{{ $t('安装本地应用') }}</option>
               <option value="install">{{ $t('从 HTTPS 地址安装应用') }}</option>
               <option value="file">{{ $t('发送至 Download（覆盖同名文件）') }}</option>
             </select>
@@ -150,15 +150,52 @@
             <div class="field"><label>{{ $t('公网 HTTPS 地址') }}</label><input v-model.trim="url" type="url" :disabled="busy" placeholder="https://…" /></div>
             <div class="field"><label>{{ $t('文件名（默认取自网址）') }}</label><input v-model.trim="filename" :disabled="busy" /></div>
             <div class="field"><label>{{ $t('SHA-256（可选）') }}</label><input v-model.trim="digest" maxlength="64" :disabled="busy" /></div>
-            <div role="status" v-for="line in receipts" :key="line">{{ line }}</div>
+            <div role="status" class="package-receipt" v-for="line in receipts" :key="line">{{ line }}</div>
           </template>
           <div v-else class="field">
-            <label>{{ $t('选择本地 APK / XAPK 文件') }}</label>
-            <button @click="pickApks">{{ $t('选择安装包…') }}</button>
-            <div v-for="p in pickedFiles" :key="p.path" class="mono" style="font-size:12px;margin-top:6px;color:var(--muted)">
+            <label>{{ androidPackageFormats }}</label>
+            <input ref="packagePicker" type="file" hidden multiple :accept="androidPackageAccept" @change="pickApks" />
+            <button :disabled="busy" @click="packagePicker?.click()">{{ $t('选择安装包…') }}</button>
+            <div v-for="(p, i) in pickedFiles" :key="i" class="mono" style="font-size:12px;margin-top:6px;color:var(--muted)">
               {{ p.name }} ({{ (p.size / 1024 / 1024).toFixed(2) }} MB)
             </div>
+            <div v-if="installError" class="package-receipt" role="alert">{{ installError }}</div>
           </div>
+        </template>
+
+        <template v-else-if="mode === 'resources'">
+          <div class="row">
+            <div class="field">
+              <label style="display:flex;align-items:center;gap:6px">
+                <input type="checkbox" v-model="f.applyMemory" style="width:auto" />
+                {{ $t('内存配额 (MiB)') }}
+              </label>
+              <input v-model.number="f.memory" @input="f.applyMemory = true" type="number" min="512" max="65536" step="512" />
+            </div>
+            <div class="field">
+              <label style="display:flex;align-items:center;gap:6px">
+                <input type="checkbox" v-model="f.applyCpus" style="width:auto" />
+                {{ $t('CPU 配额 (核)') }}
+              </label>
+              <input v-model.number="f.cpus" @input="f.applyCpus = true" type="number" min="0.25" max="16" step="0.5" />
+            </div>
+          </div>
+          <div class="row" style="gap:6px;margin-bottom:10px">
+            <button v-for="preset in [2048, 3072, 4096, 5120]" :key="preset" type="button" class="ghost sm" @click="f.memory = preset; f.applyMemory = true">{{ preset / 1024 }} GB</button>
+          </div>
+          <div class="field">
+            <label style="display:flex;align-items:center;gap:6px">
+              <input type="checkbox" v-model="f.applyPowerMode" style="width:auto" />
+              {{ $t('运行策略') }}
+            </label>
+            <select v-model="f.powerMode" @change="f.applyPowerMode = true">
+              <option value="performance">{{ $t('性能模式（保持完整配额，不休眠不冻结）') }}</option>
+              <option value="resident">{{ $t('业务常驻（允许轻度降配，禁止休眠与冻结）') }}</option>
+              <option value="balanced">{{ $t('智能节能（动态降配与休眠，不自动冻结）') }}</option>
+              <option value="density">{{ $t('极致密度（长时空闲自动冻结，按需解冻）') }}</option>
+            </select>
+          </div>
+          <small style="color:var(--muted)">{{ $t('仅提交已勾选/修改的项，未勾选项保持各云机原配置不变。') }}</small>
         </template>
 
         <template v-else-if="mode === 'detail'">
@@ -173,7 +210,7 @@
             {{ busy ? $t('处理中…') : $t('确认更换并重启') }}
           </button>
         </template>
-        <button v-else-if="mode !== 'detail'" class="primary" :disabled="busy" @click="runAction">
+        <button v-else-if="mode !== 'detail'" class="primary" :disabled="busy || (mode === 'resources' && !f.applyMemory && !f.applyCpus && !f.applyPowerMode)" @click="runAction">
           {{ busy ? $t('执行中…') : $t('确认执行') }}
         </button>
       </div>
@@ -189,10 +226,11 @@ import { Disc3, TriangleAlert, X } from 'lucide-vue-next'
 import { devKey } from '@/deviceKey'
 import { imageArchitecture, imageOption, listImages, usableImage, type ImageProfile } from '@/api/imageProfiles'
 import { useAppStore } from '@/stores/appStore'
-import { apiRequest, apiUploadFile, base64ToBlob } from '@/api/client'
+import { apiRequest } from '@/api/client'
+import { androidPackageAccept, androidPackageFormats, installAndroidPackages, readPackageSelection } from '@/api/androidPackages'
 import type { DeviceItem } from '@/types'
 
-export type ActionMode = 'rename' | 'clone' | 'renew' | 'upgrade' | 'gps' | 'locale' | 'prop' | 'proxy' | 'shell' | 'apk' | 'detail'
+export type ActionMode = 'rename' | 'clone' | 'renew' | 'upgrade' | 'resources' | 'gps' | 'locale' | 'prop' | 'proxy' | 'shell' | 'apk' | 'detail'
 
 const props = defineProps<{ mode: ActionMode; targets: DeviceItem[] }>()
 const detail = computed(() => {
@@ -206,13 +244,16 @@ const shellOutput = ref('')
 const adis = ref<any[]>([])
 const locked = computed(() => props.mode === 'upgrade' && busy.value)
 function close() { if (!locked.value) emit('close') }
-const pickedFiles = ref<Array<{ path: string; name: string; size: number }>>([])
+const packagePicker = ref<HTMLInputElement>()
+const pickedFiles = ref<File[]>([])
+const installError = ref('')
 
 const titleMap: Record<ActionMode, string> = {
   rename: '修改名称',
   clone: '克隆云机',
   renew: '一键新机',
   upgrade: '更换镜像',
+  resources: '调整资源与策略',
   gps: '修改定位 (GPS)',
   locale: '修改语言与时区',
   prop: '修改系统属性',
@@ -231,6 +272,12 @@ const f = reactive({
   adiID: '',
   wipeData: false,
   repository: '',
+  applyMemory: false,
+  applyCpus: false,
+  applyPowerMode: false,
+  memory: Number((props.targets[0] as any)?.memory) || 2048,
+  cpus: Number((props.targets[0] as any)?.cpus) || 2,
+  powerMode: ((props.targets[0] as any)?.power_mode as string) || 'balanced',
   lat: 37.7749,
   lon: -122.4194,
   language: 'en',
@@ -389,12 +436,9 @@ async function submitUpgrade(event: MouseEvent) {
   }
 }
 
-async function pickApks() {
-  if (!window.kilorayDesktop) return
-  pickedFiles.value = await window.kilorayDesktop.pickFile({
-    multi: true,
-    filters: [{ name: t('Android 安装包'), extensions: ['apk', 'xapk', 'apks'] }]
-  })
+function pickApks(event: Event) {
+  pickedFiles.value = readPackageSelection(event)
+  installError.value = ''
 }
 
 async function stopProxy() {
@@ -442,6 +486,15 @@ async function runAction() {
         const payload: any = { db_ids: list.map((x) => x.db_id), wipeData: f.wipeData }
         if (f.adiID) payload.adiID = f.adiID
         const res = await apiRequest(list[0].host_ip, '/container_api/v1/replace_devinfo', payload, { port: list[0].host_port || 18182, timeoutMs: 180000 })
+        if (res.code !== 200) throw new Error(res.msg)
+      }
+    } else if (props.mode === 'resources') {
+      for (const d of props.targets) {
+        const payload: Record<string, any> = { db_id: d.db_id }
+        if (f.applyMemory) payload.memory = Math.round(Number(f.memory))
+        if (f.applyCpus) payload.cpus = Number(f.cpus)
+        if (f.applyPowerMode) payload.power_mode = f.powerMode
+        const res = await apiRequest(d.host_ip, '/container_api/v1/update_resources', payload, { port: d.host_port || 18182, timeoutMs: 30000 })
         if (res.code !== 200) throw new Error(res.msg)
       }
     } else if (props.mode === 'gps') {
@@ -518,16 +571,9 @@ async function runAction() {
       emit('done')
       return
     } else if (props.mode === 'apk') {
-      if (!pickedFiles.value.length) throw new Error(t('请先选择 APK/XAPK 文件'))
-      for (const [, list] of byHost) {
-        const form = new FormData()
-        form.append('db_ids', list.map((x) => x.db_id).join(','))
-        for (const pf of pickedFiles.value) {
-          const b64 = await window.kilorayDesktop!.readFileBase64(pf.path)
-          form.append('file', base64ToBlob(b64), pf.name)
-        }
-        const res = await apiUploadFile(list[0].host_ip, '/android_api/v1/upload_file_android_batch', form, list[0].host_port || 18182)
-        if (res.code !== 200) throw new Error(res.msg)
+      installError.value = ''
+      for (const list of byHost.values()) {
+        await installAndroidPackages(list[0].host_ip, list[0].host_port || 18182, list.map(d => d.db_id), pickedFiles.value)
       }
     }
 
@@ -535,7 +581,8 @@ async function runAction() {
     emit('done')
     emit('close')
   } catch (e: any) {
-    store.notify(e.message || t('操作失败'), 'err')
+    if (props.mode === 'apk' && source.value === 'local') installError.value = e.message || t('安装失败')
+    else store.notify(e.message || t('操作失败'), 'err')
   } finally {
     busy.value = false
   }
@@ -574,4 +621,6 @@ onMounted(async () => {
 .rebuild-warning { color:var(--warn); background:var(--signal-bg); }
 .image-error { color:var(--danger); background:var(--danger-bg); }
 .image-error button { flex:none; margin-left:auto; }
+.package-receipt { overflow-wrap:anywhere; user-select:text; }
+.package-receipt[role="alert"] { color:var(--danger); }
 </style>

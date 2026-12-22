@@ -16,13 +16,14 @@ import tempfile
 import threading
 import time
 import uuid
-import zipfile
+from contextlib import contextmanager, suppress
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 from android_errors import AndroidError, MissingNetworkRuntime
 from android_input import InputOps
 from android_app import AppOps
+from android_packages import install_plan, install_receipt, parse_install_receipt
 from android_content import ContentOps
 from android_system import SystemOps
 from android_ui import UiOps
@@ -31,6 +32,10 @@ from android_ai import AiOps
 from guest_network import network_target
 import runtime_paths
 from android_probe import PROBE
+
+
+class _StreamInstallUnsupported(Exception):
+    pass
 
 
 class AndroidAPI(InputOps, AppOps, ContentOps, SystemOps, UiOps, WorkflowOps, AiOps):
@@ -268,52 +273,212 @@ class AndroidAPI(InputOps, AppOps, ContentOps, SystemOps, UiOps, WorkflowOps, Ai
             raise AndroidError('Android framework operation failed: ' + str(response.get('error_type', 'unknown')), response.get('code', 503))
         return response['data']
 
-    def install(self, identity, upload):
-        staging = '/data/local/tmp/kiloray-api-install-' + uuid.uuid4().hex
-        self.shell(identity, 'mkdir -m 700 ' + self.quote(staging))
+    def execute_stream(self, identity, args, stream, timeout=300):
+        """Stream a file-like object directly to an ADB command's stdin without host temp copies."""
+        original = self.target(identity)
+        serial = '127.0.0.1:' + str(original['adb_port'])
         try:
-            name = pathlib.PurePosixPath(upload.filename or '').name
-            upload.file.seek(0)
-            if name.lower().endswith('.apk'):
-                self.push(identity, upload, staging + '/application.apk')
-                output = self.text(identity, 'pm install -r -g ' + self.quote(staging + '/application.apk'))
-                if 'Success' not in output:
-                    raise AndroidError('Android package installation was not confirmed', 502)
-                return {'installed': True, 'result': output}
-            if not name.lower().endswith(('.xapk', '.apks', '.apkm', '.zip')):
-                raise AndroidError('APK or split APK archive is required', 415)
-            with zipfile.ZipFile(upload.file) as archive:
-                members = [entry for entry in archive.infolist() if entry.filename.lower().endswith('.apk')]
-                if (not 1 <= len(members) <= 32 or sum(m.file_size for m in members) > 512 * 1024 * 1024
-                        or any(m.is_dir() or m.flag_bits & 1 or m.file_size <= 0 for m in members)
-                        or any(e.filename.lower().endswith('.obb') for e in archive.infolist())):
-                    raise AndroidError('Invalid split APK archive or unsupported OBB payload', 415)
-                total = sum(m.file_size for m in members)
-                output = self.text(identity, 'pm install-create -r -g -S ' + str(total))
-                session = re.search(r'Success: created install session \[(\d+)\]', output)
-                if not session:
-                    raise AndroidError('Android install session was not created', 502)
-                session_id = session.group(1)
-                committed = False
+            subprocess.run([str(self.adb), '-P', '5038', 'connect', serial], env=self.env,
+                           capture_output=True, timeout=8, check=True)
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+            raise AndroidError('Android transport is not ready', 503) from exc
+        with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as error:
+            process = subprocess.Popen(
+                [str(self.adb), '-P', '5038', '-s', serial] + args,
+                env=self.env, stdin=subprocess.PIPE, stdout=output, stderr=error,
+            )
+            stream_err = []
+            def pump():
                 try:
-                    for index, member in enumerate(members):
-                        destination = staging + '/split-' + str(index) + '.apk'
-                        with archive.open(member) as stream:
-                            self.push(identity, SimpleNamespace(file=stream), destination)
-                        result = self.text(identity, 'pm install-write -S ' + str(member.file_size) + ' ' + session_id +
-                                           ' split-' + str(index) + '.apk ' + self.quote(destination))
-                        if 'Success' not in result:
-                            raise AndroidError('Split APK write was not confirmed', 502)
-                    output = self.text(identity, 'pm install-commit ' + session_id)
-                    if 'Success' not in output:
-                        raise AndroidError('Split APK commit was not confirmed', 502)
-                    committed = True
-                    return {'installed': True, 'split_count': len(members), 'result': output}
-                finally:
-                    if not committed:
-                        self.shell(identity, 'pm install-abandon ' + session_id, checked=False)
+                    total = 0
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        if total > 512 * 1024 * 1024:
+                            stream_err.append(AndroidError('Android upload exceeds 512MiB', 413))
+                            break
+                        process.stdin.write(chunk)
+                    process.stdin.close()
+                except (BrokenPipeError, OSError):
+                    pass
+            writer = threading.Thread(target=pump, daemon=True)
+            writer.start()
+            deadline = time.monotonic() + timeout
+            try:
+                while process.poll() is None:
+                    if stream_err:
+                        raise stream_err[0]
+                    if time.monotonic() > deadline:
+                        raise AndroidError('Android operation timed out; reconcile before retrying', 504)
+                    if output.tell() + error.tell() > 16 * 1024 * 1024:
+                        raise AndroidError('Android output exceeds limit', 413)
+                    time.sleep(.025)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                process.wait()
+                writer.join(timeout=2)
+            if stream_err:
+                raise stream_err[0]
+            output.seek(0)
+            error.seek(0)
+            out_bytes = output.read(16 * 1024 * 1024 + 1)
+            err_bytes = error.read(16 * 1024 * 1024 + 1)
+        current = self.target(identity)
+        if (current.get('created'), current.get('adb_port')) != (original.get('created'), original.get('adb_port')):
+            raise AndroidError('Instance generation changed', 409)
+        if len(out_bytes) + len(err_bytes) > 16 * 1024 * 1024:
+            raise AndroidError('Android output exceeds limit', 413)
+        return dict(exit_code=process.returncode, stdout=out_bytes.decode(errors='replace'),
+                    stderr=err_bytes.decode(errors='replace'), truncated=False)
+
+    @contextmanager
+    def task_lease(self, identity, reason='task', ttl=600):
+        """Acquire an auto-renewing scheduler lease on the controller while a task runs.
+        Only skips on explicit 501 (legacy controller); blocks execution on 409/503/504/timeout or missing lease_id."""
+        call = getattr(self, 'call', None)
+        if not callable(call):
+            yield None
+            return
+        try:
+            resp = call('/container_api/v1/lease/acquire', {'db_id': identity, 'reason': reason, 'ttl': ttl})
+        except AndroidError:
+            raise
+        except Exception as exc:
+            raise AndroidError('任务保护租约申请失败或超时，已阻止任务执行', 503) from exc
+        if not isinstance(resp, dict):
+            raise AndroidError('任务保护租约响应无效，已阻止任务执行', 502)
+        code = resp.get('code')
+        if code == 501:
+            # Legacy controller without lease endpoint.
+            yield None
+            return
+        if code != 200:
+            raise AndroidError(resp.get('msg') or '任务保护租约申请被拒绝', code if isinstance(code, int) else 503)
+        data = resp.get('data')
+        lease_id = data.get('lease_id') if isinstance(data, dict) else None
+        if not isinstance(lease_id, str) or not lease_id:
+            raise AndroidError('任务保护租约缺少有效的 lease_id，已阻止任务执行', 502)
+        stop = threading.Event()
+        lease_lost = threading.Event()
+        interval = max(1.0, min(float(ttl) * 0.5, 120.0))
+
+        def _renew():
+            while not stop.wait(interval):
+                try:
+                    r = call('/container_api/v1/lease/renew',
+                             {'db_id': identity, 'lease_id': lease_id, 'ttl': ttl})
+                    if (not isinstance(r, dict) or r.get('code') != 200
+                            or not isinstance(r.get('data'), dict) or r['data'].get('renewed') is not True):
+                        lease_lost.set()
+                        break
+                except Exception:
+                    lease_lost.set()
+                    break
+
+        renewer = threading.Thread(target=_renew, daemon=True)
+        renewer.start()
+        try:
+            yield {'lease_id': lease_id, 'lost': lease_lost}
         finally:
-            self.shell(identity, 'rm -rf ' + self.quote(staging), checked=False)
+            stop.set()
+            renewer.join(timeout=1.0)
+            with suppress(Exception):
+                call('/container_api/v1/lease/release', {'db_id': identity, 'lease_id': lease_id})
+
+    @staticmethod
+    def _is_definite_stream_unsupported(result):
+        if not isinstance(result, dict) or result.get('exit_code') == 0:
+            return False
+        diag = (result.get('stdout', '') + '\n' + result.get('stderr', '')).lower()
+        if 'success' in diag:
+            return False
+        return bool(re.search(r'unknown option|usage:|inaccessible or not found|illegalargumentexception.*-s', diag))
+
+    def _stream_pm_install(self, identity, stream, size, flags):
+        # Use `adb shell -T` (8-bit clean, no PTY) instead of `exec-in`, which is
+        # stdin-only and does not reliably return pm's stdout receipt.
+        cmd_str = 'pm install -r -g' + flags + ' -S ' + str(size)
+        argv = ['shell', '-T'] + cmd_str.split()
+        result = self.execute_stream(identity, argv, stream, timeout=300)
+        if self._is_definite_stream_unsupported(result):
+            raise _StreamInstallUnsupported()
+        return parse_install_receipt(result, cmd_str)
+
+    def _stream_pm_write(self, identity, stream, size, session_id, name):
+        cmd_str = 'pm install-write -S ' + str(size) + ' ' + session_id + ' ' + name + ' -'
+        argv = ['shell', '-T'] + cmd_str.split()
+        result = self.execute_stream(identity, argv, stream, timeout=180)
+        return parse_install_receipt(result, cmd_str)
+
+    @staticmethod
+    def _ensure_lease_active(lease):
+        if isinstance(lease, dict) and getattr(lease.get('lost'), 'is_set', lambda: False)():
+            raise AndroidError('任务保护租约已失效，已中止后续安装步骤', 503)
+
+    def install(self, identity, upload):
+        with self.task_lease(identity, reason='install', ttl=600) as lease:
+            with install_plan(self, identity, upload) as (archive, members, total, flags):
+                self._ensure_lease_active(lease)
+                inst_dict = getattr(self, '__dict__', {})
+                can_stream = bool(getattr(self, 'adb', None)) and (
+                    'execute_stream' in inst_dict or 'push' not in inst_dict
+                )
+                if can_stream and archive is None:
+                    try:
+                        output = self._stream_pm_install(identity, upload.file, total, flags)
+                        return {'installed': True, 'streamed': True, 'result': output}
+                    except _StreamInstallUnsupported:
+                        # Only fall back to staged push when pm explicitly rejected `-S` before installing.
+                        # Never blindly retry on uncertain 502/504 outcomes (prevents duplicate installs).
+                        if not hasattr(upload.file, 'seek'):
+                            raise AndroidError('Package manager does not support streaming install', 502)
+                        upload.file.seek(0)
+                staging = None
+                session_id = None
+                try:
+                    if not can_stream:
+                        staging = '/data/local/tmp/kiloray-api-install-' + uuid.uuid4().hex
+                        self.shell(identity, 'mkdir -m 700 ' + self.quote(staging))
+                    if archive is None:
+                        self._ensure_lease_active(lease)
+                        if staging is None:
+                            staging = '/data/local/tmp/kiloray-api-install-' + uuid.uuid4().hex
+                            self.shell(identity, 'mkdir -m 700 ' + self.quote(staging))
+                        path = staging + '/application.apk'
+                        self.push(identity, upload, path)
+                        self._ensure_lease_active(lease)
+                        output = install_receipt(self, identity, 'pm install -r -g' + flags + ' ' + self.quote(path))
+                        return {'installed': True, 'result': output}
+                    self._ensure_lease_active(lease)
+                    output = install_receipt(self, identity, 'pm install-create -r -g' + flags + ' -S ' + str(total))
+                    session_id = output.rsplit('[', 1)[1][:-1]
+                    for index, member in enumerate(members):
+                        self._ensure_lease_active(lease)
+                        name = 'split-' + str(index) + '.apk'
+                        if can_stream:
+                            with archive.open(member) as stream:
+                                self._stream_pm_write(identity, stream, member.file_size, session_id, name)
+                        else:
+                            destination = staging + '/' + name
+                            with archive.open(member) as stream:
+                                self.push(identity, SimpleNamespace(file=stream), destination)
+                            self._ensure_lease_active(lease)
+                            install_receipt(self, identity, 'pm install-write -S ' + str(member.file_size)
+                                            + ' ' + session_id + ' ' + name + ' ' + self.quote(destination))
+                    self._ensure_lease_active(lease)
+                    output = install_receipt(self, identity, 'pm install-commit ' + session_id)
+                    session_id = None
+                    return {'installed': True, 'split_count': len(members), 'streamed': can_stream, 'result': output}
+                finally:
+                    if session_id is not None:
+                        with suppress(AndroidError, OSError, subprocess.SubprocessError):
+                            self.shell(identity, 'pm install-abandon ' + session_id, checked=False)
+                    if staging is not None:
+                        with suppress(AndroidError, OSError, subprocess.SubprocessError):
+                            self.shell(identity, 'rm -rf ' + self.quote(staging), checked=False)
 
     def push(self, identity, upload, destination):
         destination = self.filepath(destination)
@@ -457,12 +622,7 @@ class AndroidAPI(InputOps, AppOps, ContentOps, SystemOps, UiOps, WorkflowOps, Ai
         if operation in ('activity/start', 'activity/stop', 'package/info', 'package/clear', 'package/uninstall'):
             package = self.package(body.get('package_name', body.get('package', query.get('package_name', [None])[0])))
             if operation == 'activity/start':
-                resolved = self.text(identity, 'cmd package resolve-activity --brief ' + q(package)).splitlines()
-                component = resolved[-1] if resolved else ''
-                if not re.fullmatch(r'[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+', component):
-                    raise AndroidError('Package has no launchable activity', 404)
-                self.text(identity, 'cmd activity start-activity -n ' + q(component))
-                return True
+                return self.launch_package(identity, package)
             if operation == 'activity/stop':
                 self.text(identity, 'am force-stop ' + q(package))
                 return True

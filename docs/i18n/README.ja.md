@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.2**　主な対応プラットフォームは Android です。iOS への対応は実験段階です。
+**KILORAY 1.0.3**　主な対応プラットフォームは Android です。iOS への対応は実験段階です。
 
-今回の更新で、レシピファイルを直接開き、ダイジェストで指定されたベースイメージを読み込めるようになりました。ホスト型プラグインのライセンスもアプリで確認できます。Linux の仮想 Wi-Fi は必要な場合に `--with-virtual-wifi` で有効にします。
+稼働中の複数の Android 端末の CPU とメモリを一括で変更できるようになりました。4 種類の動作モード、アプリのストリーミングインストール、画面転送が途切れた際の自動再接続にも対応しました。
 
 **法人のお問い合わせ・提携のご相談**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -58,7 +58,7 @@ Ubuntu 24.04 の専用ホストを推奨します。root 権限、systemd、Dock
 | ファイル | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Apple シリコン搭載 Mac 用のデスクトップアプリ。アドホック署名済みですが、Apple の公証は受けていません。 |
-| `KILORAY-1.0.2-win-x64-setup.exe` | Windows x64 用のデスクトップアプリのインストーラー。未署名です。実行する前に SHA-256 を照合してください。 |
+| `KILORAY-1.0.3-win-x64-setup.exe` | Windows x64 用のデスクトップアプリのインストーラー。未署名です。実行する前に SHA-256 を照合してください。 |
 | `kiloray-linux.run` | x86_64 と ARM64 に対応した Linux 用インストーラー。オンラインで実行するか、対象ホストにコピーして手動で実行します。 |
 | `KILORAY-source.tar.gz` | ローカル開発用のソースコードと SDK。自分でビルドする場合は [Windows 版のビルド手順](../../desktop/README.md#可选的-windows-构建)を参照してください。 |
 
@@ -72,7 +72,7 @@ Ubuntu 24.04 の専用ホストを推奨します。root 権限、systemd、Dock
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-root の場合は `sudo` を省略します。環境の確認だけを行う場合は末尾に `--check` を追加します。手動でインストールする場合は GitHub から [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) と [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256) をダウンロードしてください。
+root の場合は `sudo` を省略します。環境の確認だけを行う場合は末尾に `--check` を追加します。手動でインストールする場合は GitHub から [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) と [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256) をダウンロードしてください。
 
 <details>
 <summary>手動で検証してインストールする</summary>

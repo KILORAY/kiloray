@@ -1,6 +1,6 @@
 """Durable paired-host JS queue. A step is the unit of recovery, never a JS stack."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
@@ -429,7 +429,10 @@ class Automation:
                     if current and current["status"] in ("PENDING", "RUNNING"):
                         raise AndroidError("旧版工作流正在执行", 503)
                 device.target()
-                result = self.run(b, j, device, end, check, package)
+                lease_ctx = (self.api.task_lease(i, reason="plugin" if pin else "automation", ttl=600)
+                             if (not is_ios and callable(getattr(self.api, "task_lease", None))) else nullcontext())
+                with lease_ctx:
+                    result = self.run(b, j, device, end, check, package)
                 check()
                 state, msg = "done", result
         except Interrupted:

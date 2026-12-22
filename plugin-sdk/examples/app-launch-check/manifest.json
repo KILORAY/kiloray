@@ -1,0 +1,17 @@
+{
+  "sdkVersion": 1,
+  "id": "app.kiloray.app-launch-check",
+  "version": "1.0.0",
+  "name": "应用启动与前台核对",
+  "kind": "workflow",
+  "platforms": ["android"],
+  "permissions": ["app.open", "screen.read", "input.key"],
+  "inputs": {
+    "packageName": { "type": "string", "default": "com.android.settings", "label": "目标应用包名" },
+    "settleMs": { "type": "integer", "default": 1000, "min": 0, "max": 30000, "label": "启动后等待（毫秒）" },
+    "waitMs": { "type": "integer", "default": 15000, "min": 1000, "max": 60000, "label": "前台核对超时（毫秒）" },
+    "goBack": { "type": "boolean", "default": false, "label": "完成后返回上一级" },
+    "returnHome": { "type": "boolean", "default": true, "label": "完成后返回桌面" }
+  },
+  "limits": { "timeoutMs": 60000, "maxCalls": 32 }
+}

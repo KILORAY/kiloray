@@ -31,6 +31,7 @@ deploy/linux/kiloray-host.service
 deploy/linux/kiloray-kernel.service
 deploy/linux/kiloray-public.service
 deploy/linux/kiloray-relay.service
+deploy/linux/ksm_init.c
 deploy/linux/package.py
 deploy/linux/pair.py
 deploy/linux/plugin_cli.py
@@ -84,6 +85,7 @@ desktop/public/brand/kiloray-icon.png
 desktop/public/brand/kiloray.png
 desktop/public/licenses/codemirror.txt
 desktop/public/licenses/mediabunny.txt
+desktop/scripts/android-packages.test.cjs
 desktop/scripts/automation-picker.test.cjs
 desktop/scripts/check-electron.cjs
 desktop/scripts/copy-runtime-licenses.cjs
@@ -136,6 +138,7 @@ desktop/scripts/workflow-publisher.test.cjs
 desktop/scripts/workflow-runtime.cjs
 desktop/scripts/workflow.test.cjs
 desktop/src/App.vue
+desktop/src/api/androidPackages.ts
 desktop/src/api/client.ts
 desktop/src/api/imageProfiles.ts
 desktop/src/api/market.ts
@@ -225,6 +228,7 @@ desktop/src/workflow.ts
 desktop/src/workspaceViews.ts
 desktop/tsconfig.json
 desktop/vite.config.ts
+docs/CHANGELOG.md
 docs/i18n/README.en.md
 docs/i18n/README.es.md
 docs/i18n/README.ja.md
@@ -528,11 +532,17 @@ package-lock.json
 package.json
 plugin-sdk/README.md
 plugin-sdk/cli.cjs
+plugin-sdk/examples/app-launch-check/main.js
+plugin-sdk/examples/app-launch-check/manifest.json
 plugin-sdk/examples/battery-check/main.js
 plugin-sdk/examples/battery-check/manifest.json
 plugin-sdk/examples/battery-flow.flow.json
+plugin-sdk/examples/page-state-node/main.js
+plugin-sdk/examples/page-state-node/manifest.json
 plugin-sdk/examples/platform-check/main.js
 plugin-sdk/examples/platform-check/manifest.json
+plugin-sdk/examples/settings-check/main.js
+plugin-sdk/examples/settings-check/manifest.json
 plugin-sdk/hosted.py
 plugin-sdk/index.d.ts
 plugin-sdk/offline.py
@@ -634,6 +644,7 @@ server/android_content.py
 server/android_errors.py
 server/android_images.py
 server/android_input.py
+server/android_packages.py
 server/android_probe.py
 server/android_system.py
 server/android_ui.py
@@ -661,6 +672,7 @@ server/host_resources.py
 server/host_services.py
 server/hosted_jobs.py
 server/image_builder.py
+server/image_capabilities.py
 server/image_defaults.py
 server/image_profiles.py
 server/initialization.py
@@ -690,6 +702,7 @@ server/start.command
 server/stream-relay.cjs
 server/vaapi-stream.cjs
 server/validate_runtime.py
+server/watchdog.py
 tests/__init__.py
 tests/adi_test_data.py
 tests/fixtures/example-aes.zip
@@ -698,6 +711,8 @@ tests/test_android_api.py
 tests/test_android_density.py
 tests/test_android_domains.py
 tests/test_android_images.py
+tests/test_android_launch.py
+tests/test_android_packages.py
 tests/test_android_stability.py
 tests/test_apk_signing.py
 tests/test_automation.py
@@ -737,6 +752,7 @@ tests/test_public_gateway.cjs
 tests/test_realism_hardening.py
 tests/test_relay_control.py
 tests/test_runtime_identity.py
+tests/test_runtime_optimization.py
 tests/test_sim_api.py
 tests/test_source_export.py
 tests/test_storage_info.py
@@ -745,6 +761,7 @@ tests/test_translation_admission.py
 tests/test_vaapi_stream.cjs
 tests/test_video_encoders.py
 tests/test_virtual_camera.py
+tests/test_watchdog_and_hw_accel.py
 tests/test_x86_arm_translation.py
 tests/test_x86_hal.py
 tools/build-android-curl.py

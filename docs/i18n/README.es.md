@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.2** · Android es la plataforma principal. El soporte para iOS es experimental.
+**KILORAY 1.0.3** · Android es la plataforma principal. El soporte para iOS es experimental.
 
-Esta versión abre recetas de imagen directamente, importa imágenes base por su hash y muestra las licencias de los plugins alojados. Para activar la Wi-Fi virtual en Linux, usa `--with-virtual-wifi`.
+Ahora puedes ajustar la CPU y la memoria de varios dispositivos Android en ejecución a la vez. La versión incorpora cuatro modos de consumo, instalación de aplicaciones por streaming y reconexión automática si se interrumpe el vídeo.
 
 **Consultas comerciales** · Contacta con [@KilorayQAQ](https://t.me/KilorayQAQ) en Telegram.
 
@@ -58,7 +58,7 @@ Obtén los archivos necesarios en [GitHub Release](https://github.com/KILORAY/ki
 | Archivo | Uso |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Aplicación de escritorio para Mac con chip de Apple. La aplicación tiene una firma ad hoc y aún no ha pasado por el proceso de notarización de Apple. |
-| `KILORAY-1.0.2-win-x64-setup.exe` | Instalador para Windows x64. El instalador no está firmado. Verifica el hash SHA-256 antes de abrirlo. |
+| `KILORAY-1.0.3-win-x64-setup.exe` | Instalador para Windows x64. El instalador no está firmado. Verifica el hash SHA-256 antes de abrirlo. |
 | `kiloray-linux.run` | Instalador para Linux x86_64 y ARM64. Puedes instalarlo en línea o copiar el paquete al host para instalarlo manualmente. |
 | `KILORAY-source.tar.gz` | Código fuente y SDK para desarrollo local. Consulta las [instrucciones de compilación para Windows](../../desktop/README.md#可选的-windows-构建). |
 
@@ -72,7 +72,7 @@ Ejecuta este comando en el servidor de destino. Descarga el script y el paquete 
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-Si usas root, omite `sudo`. Para comprobar el entorno sin instalar, añade `--check` al final. Para la instalación manual, descarga [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run) y [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.2/kiloray-linux.run.sha256) desde GitHub.
+Si usas root, omite `sudo`. Para comprobar el entorno sin instalar, añade `--check` al final. Para la instalación manual, descarga [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) y [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256) desde GitHub.
 
 <details>
 <summary>Verificar e instalar el paquete manualmente</summary>

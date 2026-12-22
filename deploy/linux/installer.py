@@ -614,10 +614,37 @@ def install_ashmem(release, args):
     run('/bin/bash', 'deploy/linux/ashmem.sh', *(['--no-deps'] if args.no_deps else []), cwd=release)
 
 
+def install_ksm_init(release, target=None):
+    """Compile and atomically install the static kiloray-ksm-init wrapper if a C compiler is present."""
+    src = release / 'deploy/linux/ksm_init.c'
+    dest = Path(target) if target is not None else PREFIX / 'kiloray-ksm-init'
+    if not src.is_file():
+        return False
+    cc = shutil.which('gcc') or shutil.which('cc')
+    if not cc:
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=dest.parent, prefix='.ksm-init-', delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+    try:
+        res = subprocess.run([cc, '-O2', '-static', '-s', '-o', str(tmp_path), str(src)],
+                             capture_output=True, text=True, timeout=30)
+        if res.returncode != 0:
+            tmp_path.unlink(missing_ok=True)
+            return False
+        tmp_path.chmod(0o755)
+        os.replace(tmp_path, dest)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        tmp_path.unlink(missing_ok=True)
+        return False
+
+
 def prepare_kernel(release, args):
     run(PYTHON, '-IBu', 'deploy/linux/kernel.py', cwd=release)
     if args.with_ashmem and not Path('/dev/ashmem').is_char_device():
         install_ashmem(release, args)
+    install_ksm_init(release)
 
 
 def allow_port(source, port, protocol):

@@ -1,5 +1,5 @@
 #!/bin/bash
-# After packaging, run: bash deploy/linux/bootstrap.sh --build v1.0.0
+# After packaging, run: bash deploy/linux/bootstrap.sh --build v1.0.3
 # Publish desktop/artifacts/linux/{bootstrap.sh,kiloray-linux.run} together.
 set -euo pipefail
 unset CDPATH BASH_ENV ENV

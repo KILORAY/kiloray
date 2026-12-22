@@ -576,6 +576,9 @@ async function submit() {
     }
     confirmed = true
     retry.value = undefined
+    // Immediately refresh the device list so newly created cloud phones appear right away
+    // instead of waiting for the full rom_status initialization loop to finish.
+    emit('created')
     let readyIds = createdIds
     let partial = ''
     if (form.bool_start) {

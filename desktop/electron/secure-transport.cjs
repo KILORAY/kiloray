@@ -18,8 +18,15 @@ function androidStream(role, url) {
   const match = directSizePath.exec(url)
   return match ? Number(match[1]) : null
 }
+const allowedImagePaths = new Set([
+  '/api/images/capabilities',
+  '/api/images/template/prewarm',
+  '/api/images/template/status',
+  '/api/images/template/delete'
+])
 function allowedPath(url) {
-  return /^\/(?:v1|android_api|container_api|ios_api|backup|certificate_manage|interface_logs|tunnel|replica)\//.test(url) &&
+  return (allowedImagePaths.has(url) ||
+    /^\/(?:v1|android_api|container_api|ios_api|backup|certificate_manage|interface_logs|tunnel|replica)\//.test(url)) &&
     !/[\\#\s]/.test(url) && !/(?:^|\/)\.{1,2}(?:\/|\?|$)/.test(url)
 }
 function fail(res, status) {

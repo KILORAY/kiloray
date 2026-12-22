@@ -1,7 +1,8 @@
 """Independent Android container controller. No vendor CBS binary is used."""
 import datetime
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 import fcntl
+import hashlib
 import json
 import ipaddress
 import os
@@ -19,7 +20,9 @@ import uuid
 
 from runtime_paths import android_mounts, android_stream_mount
 from host_resources import (BootQueue, HostSampler, ResourceScheduler, IDLE_CPU_SHARES,
-                            DEEP_IDLE_CPU_SHARES, android_resource_props, container_resource_flags)
+                            DEEP_IDLE_CPU_SHARES, FREEZE_TIMEOUT_SECONDS, UNIVERSAL_BOOT_OPTIMIZE_SCRIPT,
+                            POWER_MODES, DEFAULT_POWER_MODE, RESERVE_MIB,
+                            android_resource_props, container_resource_flags)
 from image_profiles import (ARM_TRANSLATION_LIBRARIES, selectable_profile, translation_supported,
                             verified_gms_id, verified_translation_id)
 
@@ -198,6 +201,7 @@ class Platform(ImageCatalog):
         super().__init__(root, docker or Docker())
         self.root.mkdir(parents=True, exist_ok=True)
         os.chmod(self.root, 0o700)
+        self.templates_file = self.root / 'data_templates.json'
         self.db = sqlite3.connect(str(self.root / 'state.sqlite'), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript('''
@@ -236,13 +240,23 @@ class Platform(ImageCatalog):
         self.db.commit()
         self.owner = self.db.execute("SELECT value FROM settings WHERE key='owner'").fetchone()[0]
         self.framework_checks = {}
-        self.boots = BootQueue(self.docker, HostSampler(self.docker.socket) if isinstance(self.docker, Docker) else None)
+        self.framework_anomaly_kind = {}
+        self.boots = BootQueue(
+            self.docker,
+            HostSampler(self.docker.socket) if isinstance(self.docker, Docker) else None,
+            on_boot_complete=self._optimize_booted_guest,
+        )
         self.scheduler = ResourceScheduler(
             self.docker,
+            freeze_timeout=FREEZE_TIMEOUT_SECONDS,
             on_deep_idle=self._deep_idle_guest,
             on_wake=self._wake_guest,
+            on_freeze=self._freeze_guest,
+            on_thaw=self._thaw_guest,
         )
         from ios_engine import IosPlatform
+        from watchdog import SelfHealingWatchdog
+        self.watchdog = SelfHealingWatchdog(log_path=self.root / 'watchdog-events.jsonl')
         self.ios = IosPlatform(self.root, self.docker, self.boots, privileged)
         self.privileged = privileged
         if not self.profiles_file.exists():
@@ -342,7 +356,8 @@ class Platform(ImageCatalog):
         template = spec.get('template') or {}
         return dict(db_id=row['id'], id=row['id'], name=row['name'], user_name=row['name'],
                     created=row['created'], status=state, state=state, image=row['image'],
-                    adb_port=row['port'], memory=spec['memory'], cpuset=spec['cpuset'],
+                    adb_port=row['port'], memory=spec['memory'], cpus=spec.get('cpus'),
+                    power_mode=spec.get('power_mode', DEFAULT_POWER_MODE), cpuset=spec['cpuset'],
                     width=str(spec['width']), height=str(spec['height']), fps=str(spec['fps']),
                     aosp_version=spec['android'], dns=spec.get('dns', []), host_ip='', engineType=0,
                     device_type='real' if template else 'virtual', adiID=template.get('adiID'),
@@ -433,7 +448,7 @@ class Platform(ImageCatalog):
                 raise Fault('请选择已核验三个系统组件的 GMS 镜像', 409)
         # Do not silently discard vendor parameters and pretend the workflow is ready.
         allowed = {'reserve_start', 'image', 'name', 'width', 'height', 'fps', 'dpi', 'memory', 'cpus', 'cpuset', 'bool_start', 'auto_recover', 'framework_recover',
-                   'dns', 'properties', 'template', 'remark', 'initialization_required', 'expected_gms_image_id'}
+                   'dns', 'properties', 'template', 'remark', 'initialization_required', 'expected_gms_image_id', 'power_mode'}
         unknown = set(body) - allowed
         if unknown:
             raise Fault('Unsupported creation fields: ' + ','.join(sorted(unknown)), 501)
@@ -488,6 +503,11 @@ class Platform(ImageCatalog):
         if type(body.get('initialization_required', False)) is not bool:
             raise Fault('Invalid initialization_required', 400)
         spec['initialization_required'] = body.get('initialization_required', False)
+        if 'power_mode' in body and body['power_mode'] is not None:
+            mode = body['power_mode']
+            if not isinstance(mode, str) or mode not in POWER_MODES:
+                raise Fault('Unsupported power_mode: ' + str(mode), 400)
+            spec['power_mode'] = mode
         if profile.get('arm_translation'):
             if (not isinstance(profile['arm_translation'], str)
                     or profile['arm_translation'] not in self.ARM_TRANSLATION_PROPS):
@@ -552,6 +572,20 @@ class Platform(ImageCatalog):
                 self.busy_instances.add(identity)
                 row = self.row(identity)
             try:
+                tpl_vol = self._template_for_image(
+                    creation_image,
+                    architecture=profile.get('architecture'),
+                    android_version=profile.get('android'),
+                )
+                if tpl_vol:
+                    try:
+                        self._clone_volume(tpl_vol, 'kiloray-data-' + identity, creation_image, strip_identity=True)
+                    except Fault:
+                        self._forget_template(creation_image)
+                        try:
+                            self.docker.run(['volume', 'rm', '-f', 'kiloray-data-' + identity], 15)
+                        except Fault as cleanup_err:
+                            raise Fault('Golden 快照克隆失败且残留数据卷清理失败，已中止建机以确保数据隔离', 502) from cleanup_err
                 self._create_android(identity, args)
                 d = self.owned(row)
                 if start:
@@ -706,22 +740,25 @@ class Platform(ImageCatalog):
                 '--mount', 'type=volume,source=kiloray-data-' + identity + ',target=/data']
         if spec['cpuset']:
             args += ['--cpuset-cpus', spec['cpuset']]
+        ksm_init = pathlib.Path('/opt/kiloray/kiloray-ksm-init')
+        use_ksm_init = (platform.system() == 'Linux'
+                        and ksm_init.is_file() and pathlib.Path('/sys/kernel/mm/ksm/run').is_file())
+        if use_ksm_init:
+            args += ['--mount', f'type=bind,source={ksm_init},target=/kiloray-ksm-init,readonly',
+                     '--entrypoint', '/kiloray-ksm-init']
+        if platform.system() == 'Linux' and (profile or {}).get('hw_accel', 'auto') != 'off':
+            from image_capabilities import detect_host_hw_accel
+            accel = self._detect_hw_accel() if hasattr(self, '_detect_hw_accel') else detect_host_hw_accel()
+            for dev in accel.get('passthrough_devices', ()):
+                args += ['--device', f'{dev}:{dev}']
+            if gpu == 'host' and accel.get('mali') and accel.get('dri_render_nodes'):
+                for node in accel['dri_render_nodes']:
+                    args += ['--device', f'{node}:{node}']
         try:
             args += android_mounts(reference, profile)
         except (OSError, RuntimeError, ValueError, KeyError) as error:
             reason = str(error) if isinstance(error, RuntimeError) else '请检查镜像清单与挂载文件'
             raise Fault('Android 镜像预检失败，' + reason, 503) from error
-        args += [reference, 'androidboot.use_memfd=1', 'androidboot.redroid_gpu_mode=' + gpu]
-        gpu_node = (profile or {}).get('gpu_node')
-        if gpu == 'host' and isinstance(gpu_node, str) and re.fullmatch(r'/dev/dri/renderD\d+', gpu_node):
-            args += ['androidboot.redroid_gpu_node=' + gpu_node]
-        args += ['androidboot.redroid_%s=%s' % (k, spec[k]) for k in ['width', 'height', 'fps', 'dpi']]
-        if spec.get('dns'):
-            args += ['androidboot.redroid_net_ndns=' + str(len(spec['dns']))]
-            args += ['androidboot.redroid_net_dns%d=%s' % (index + 1, value) for index, value in enumerate(spec['dns'])]
-        # ReDroid's /init parses argv like kernel cmdline (space-delimited, supporting
-        # double-quoted values); wrap values containing whitespace so properties like
-        # ro.build.description are not truncated at the first space.
         props = dict(spec.get('properties') or {})
         for key, value in android_resource_props(spec['memory'], spec.get('cpus')).items():
             props.setdefault(key, value)
@@ -735,6 +772,21 @@ class Platform(ImageCatalog):
         bridge_mode = spec.get('arm_translation')
         if bridge_mode in self.ARM_TRANSLATION_PROPS:
             props.update(self.ARM_TRANSLATION_PROPS[bridge_mode])
+        args += [reference]
+        if use_ksm_init:
+            # Preserve redroid's default Entrypoint flags when wrapping /init.
+            args += ['qemu=1', 'androidboot.hardware=redroid']
+        args += ['androidboot.use_memfd=1', 'androidboot.redroid_gpu_mode=' + gpu]
+        gpu_node = (profile or {}).get('gpu_node')
+        if gpu == 'host' and isinstance(gpu_node, str) and re.fullmatch(r'/dev/dri/renderD\d+', gpu_node):
+            args += ['androidboot.redroid_gpu_node=' + gpu_node]
+        args += ['androidboot.redroid_%s=%s' % (k, spec[k]) for k in ['width', 'height', 'fps', 'dpi']]
+        if spec.get('dns'):
+            args += ['androidboot.redroid_net_ndns=' + str(len(spec['dns']))]
+            args += ['androidboot.redroid_net_dns%d=%s' % (index + 1, value) for index, value in enumerate(spec['dns'])]
+        # ReDroid's /init parses argv like kernel cmdline (space-delimited, supporting
+        # double-quoted values); wrap values containing whitespace so properties like
+        # ro.build.description are not truncated at the first space.
         args += [key + '=' + ('"' + value + '"' if any(c.isspace() for c in value) else value)
                  for key, value in sorted(props.items())]
         return args
@@ -761,10 +813,13 @@ class Platform(ImageCatalog):
                     not detail['State']['Running'] or identity in self.busy_instances):
                 raise Fault('Stream target changed or busy', 409)
             quota = json.loads(row['spec']).get('cpus')
+        was_paused = bool(detail.get('State', {}).get('Paused')) or view.get('state') == 'paused'
         if self.privileged and preview:
-            self.scheduler.preview(identity, quota, container=detail)
+            if not self.scheduler.preview(identity, quota, container=detail):
+                raise Fault('容器解冻失败，无法启动预览', 503)
         elif self.privileged:
-            self.scheduler.touch(identity, quota, container=detail)
+            if not self.scheduler.touch(identity, quota, container=detail):
+                raise Fault('容器解冻失败，无法启动投屏', 503)
             if stagger:
                 # Two immediate starts, then one every 500 ms. Only the relay
                 # waits, so health checks and interactive controls never queue.
@@ -773,6 +828,9 @@ class Platform(ImageCatalog):
                     slot = min(now + 3, max(now - .5, self.stream_start_at))
                     self.stream_start_at = slot + .5
                     view['start_delay_ms'] = max(0, round((slot - now) * 1000))
+        if was_paused:
+            view['state'] = 'running'
+            view['status'] = 'running'
         return view
 
     def _stream_activity(self, row):
@@ -807,9 +865,12 @@ class Platform(ImageCatalog):
         if not self.privileged:
             return
         with self.lock:
+            busy_snapshot = set(self.busy_instances)
             rows = {r['id']: r for r in self.db.execute(
-                "SELECT id,created,spec FROM instances WHERE state='running'") if r['id'] not in self.busy_instances}
-        running = {i: json.loads(row['spec']).get('cpus') for i, row in rows.items()}
+                "SELECT id,created,spec FROM instances WHERE state='running'") if r['id'] not in busy_snapshot}
+        parsed_specs = {i: json.loads(row['spec']) for i, row in rows.items()}
+        running = {i: s.get('cpus') for i, s in parsed_specs.items()}
+        power_modes = {i: s.get('power_mode', DEFAULT_POWER_MODE) for i, s in parsed_specs.items()}
         activity = {i: self._stream_activity(row) for i, row in rows.items()}
         foreground = {i for i, kind in activity.items() if kind == 'active'}
         previews = {i for i, kind in activity.items() if kind == 'preview'}
@@ -821,7 +882,12 @@ class Platform(ImageCatalog):
             for row, d in self._observe_owned([rows[i] for i in ids]):
                 if d['State']['Running']:
                     shares = d.get('HostConfig', {}).get('CpuShares')
-                    idle_state = 'deep_idle' if shares == DEEP_IDLE_CPU_SHARES else (shares == IDLE_CPU_SHARES)
+                    if d['State'].get('Paused'):
+                        idle_state = 'frozen'
+                    elif shares == DEEP_IDLE_CPU_SHARES:
+                        idle_state = 'deep_idle'
+                    else:
+                        idle_state = shares == IDLE_CPU_SHARES
                     states[row['id']] = (d['Id'], idle_state)
             with self.lock:
                 return {i: state for i, state in states.items()
@@ -830,7 +896,136 @@ class Platform(ImageCatalog):
                             (i, rows[i]['created'])).fetchone()}
 
         self.scheduler.reconcile(running, host_cpus=self._host_cpus() if None in running.values() else None,
-                                 foreground=foreground, previews=previews, resolve=resolve)
+                                 foreground=foreground, previews=previews, power_modes=power_modes,
+                                 preserve=busy_snapshot, resolve=resolve)
+
+    def acquire_task_lease(self, identity, reason='task', ttl=600.0):
+        """Register an active workload lease so the scheduler protects and wakes the instance.
+        Blocks the task (503) if the instance is frozen and thawing fails."""
+        with self.lock:
+            row = self.row(identity)
+            detail = self.owned(row)
+        try:
+            return self.scheduler.acquire_lease(identity, reason=reason, ttl=ttl, container=detail)
+        except RuntimeError as exc:
+            raise Fault('容器解冻失败，已阻止任务执行', 503) from exc
+
+    def renew_task_lease(self, identity, lease_id, ttl=600.0):
+        return self.scheduler.renew_lease(identity, lease_id, ttl=ttl)
+
+    def release_task_lease(self, identity, lease_id):
+        self.scheduler.release_lease(identity, lease_id)
+
+    def update_resources(self, identity, *, memory=None, cpus=None, power_mode=None):
+        """Live-update CPU, memory, and/or scheduling power_mode without recreating the cloud phone."""
+        if memory is None and cpus is None and power_mode is None:
+            raise Fault('At least one of memory, cpus, or power_mode is required', 400)
+        if memory is not None:
+            if type(memory) is not int or not 512 <= memory <= 65536:
+                raise Fault('memory must be an integer between 512 and 65536 MiB', 400)
+        if cpus is not None:
+            if isinstance(cpus, bool) or not isinstance(cpus, (int, float)) or not 0.25 <= float(cpus) <= 16.0:
+                raise Fault('cpus must be between 0.25 and 16.0', 400)
+            cpus = round(float(cpus), 2)
+        if power_mode is not None:
+            if not isinstance(power_mode, str) or power_mode not in POWER_MODES:
+                raise Fault('Unsupported power_mode: ' + str(power_mode), 400)
+        with self.lock:
+            if identity in self.busy_instances:
+                raise Fault('Instance has an active data operation', 409)
+            row = self.row(identity)
+            detail = self.owned(row)
+            spec = json.loads(row['spec'])
+        is_running = bool(detail.get('State', {}).get('Running'))
+        is_paused = bool(detail.get('State', {}).get('Paused')) or identity in self.scheduler.frozen
+        old_memory = int(spec.get('memory', 2048))
+        # Validate host memory headroom BEFORE any side effect (thaw / CPU update).
+        if (memory is not None and memory > old_memory and is_running
+                and self.boots.sampler is not None):
+            sample = self.boots.sampler.sample(fresh=True)
+            avail = sample.get('mem_available')
+            delta = memory - old_memory
+            if avail is not None and int(avail) < RESERVE_MIB + delta:
+                raise Fault(f'主机可用内存不足，无法在线扩容 {delta} MiB（当前可用 {int(avail)} MiB）', 429)
+        update_args = []
+        if memory is not None:
+            soft_mem = max(256, int(memory * 0.5))
+            # Use --memory-swap -1 so ZRAM/host swap remains enabled when resizing memory.
+            update_args += ['--memory', f'{memory}m', '--memory-swap', '-1',
+                            '--memory-reservation', f'{soft_mem}m']
+        if cpus is not None:
+            update_args += ['--cpus', f'{cpus:.2f}']
+        thawed_here = False
+        prev_last_active = None
+        prev_active_quota = None
+        if is_running and (power_mode == 'performance' or is_paused):
+            with self.scheduler.lock:
+                prev_last_active = self.scheduler.last_active.get(identity)
+                prev_active_quota = self.scheduler.active_quota.get(identity, spec.get('cpus'))
+            # Thaw with the existing CPU quota; only promote active_quota to the new `cpus` after docker update succeeds.
+            if not self.scheduler.touch(identity, spec.get('cpus'), container=detail):
+                raise Fault('容器解冻失败，无法应用新资源配置', 503)
+            thawed_here = is_paused
+        if update_args:
+            try:
+                self.docker.run(['update', *update_args, detail['Id']], timeout=15)
+            except Exception:
+                if thawed_here:
+                    self.scheduler.restore_frozen(
+                        identity,
+                        container=detail,
+                        prev_last_active=prev_last_active,
+                        prev_active_quota=prev_active_quota,
+                    )
+                raise
+        with self.lock:
+            row = self.row(identity)
+            spec = json.loads(row['spec'])
+            if memory is not None:
+                spec['memory'] = memory
+            if cpus is not None:
+                spec['cpus'] = cpus
+            if power_mode is not None:
+                spec['power_mode'] = power_mode
+            self.db.execute('UPDATE instances SET spec=? WHERE id=?', (json.dumps(spec, sort_keys=True), identity))
+            self.event(identity, 'update_resources', 'confirmed')
+            updated_row = self.row(identity)
+        if power_mode is not None:
+            self.scheduler.set_power_mode(identity, power_mode)
+        if is_running and (power_mode == 'performance' or cpus is not None):
+            self.scheduler.touch(identity, cpus if cpus is not None else spec.get('cpus'), container=detail)
+        return self.describe(updated_row, self.owned(updated_row))
+
+    def wake_instance(self, identity):
+        """Thaw a frozen (paused) cloud phone, restore active CPU quota, and return its refreshed view."""
+        with self.lock:
+            if identity in self.busy_instances:
+                raise Fault('Instance has an active data operation', 409)
+            row = self.row(identity)
+            detail = self.owned(row)
+            quota = json.loads(row['spec']).get('cpus')
+        if not detail.get('State', {}).get('Running'):
+            raise Fault('Instance is not running; start it first', 409)
+        if not self.scheduler.touch(identity, quota, container=detail):
+            raise Fault('容器解冻失败，无法唤醒云机', 503)
+        with self.lock:
+            refreshed_row = self.row(identity)
+            refreshed_detail = self.owned(refreshed_row)
+            return self.describe(refreshed_row, refreshed_detail)
+
+    def probe_capabilities(self, identity):
+        """Run automatic image/runtime capability probing on an owned running instance."""
+        from image_capabilities import probe_container_capabilities
+        with self.lock:
+            row = self.row(identity)
+            detail = self.owned(row)
+        if not detail.get('State', {}).get('Running'):
+            raise Fault('Instance must be running to probe capabilities', 409)
+        if detail.get('State', {}).get('Paused') or identity in self.scheduler.frozen:
+            if not self.scheduler.touch(identity, container=detail):
+                raise Fault('容器解冻失败，无法探测镜像能力', 503)
+        caps = probe_container_capabilities(self.docker, detail['Id'])
+        return {'db_id': identity, 'image': row['image'], 'capabilities': caps}
 
     def recover_exited(self):
         """Recover opted-in exits. Running guests require separate framework watchdog consent."""
@@ -878,9 +1073,12 @@ class Platform(ImageCatalog):
         # Do not infer a hang from an unreachable Docker API or an incomplete boot.
         probe = ('[ "$(getprop sys.boot_completed)" = 1 ] || { echo starting; exit; }; '
                  'command -v timeout >/dev/null || { echo unknown; exit; }; '
-                 'timeout 4 cmd activity get-current-user 2>/dev/null | grep -Eq "^[0-9]+$" '
-                 '&& dumpsys -t 3 SurfaceFlinger --list 2>/dev/null | grep -q . '
-                 '&& echo healthy || echo unavailable')
+                 'if ! (timeout 4 cmd activity get-current-user 2>/dev/null | grep -Eq "^[0-9]+$" '
+                 '&& dumpsys -t 3 SurfaceFlinger --list 2>/dev/null | grep -q .); then '
+                 'echo unavailable; exit; fi; '
+                 'adbd_state=$(getprop init.svc.adbd 2>/dev/null || true); '
+                 'case "$adbd_state" in stopped|restarting) echo adbd_down; exit ;; esac; '
+                 'echo healthy')
         return self.docker.run(['exec',cid,'sh','-c',probe],12).strip()
 
     def _probe_framework(self, identity, generation, cid, detail):
@@ -900,14 +1098,55 @@ class Platform(ImageCatalog):
         # Arm only after a healthy reading in this exact container boot.
         if status=='healthy':
             self.framework_checks[identity]=(token,now,0)
-        elif status=='unavailable' and prev and prev[0]==token:
-            self.framework_checks[identity]=(token,now,prev[2]+1)
-            if prev[2]>=2:
-                self._recover_one(identity,generation,cid,started)
+            self.framework_anomaly_kind.pop(identity, None)
+            self.watchdog.mark_healthy(identity)
+        elif status in ('unavailable', 'adbd_down') and prev and prev[0]==token:
+            prev_status = self.framework_anomaly_kind.get(identity)
+            # Count each fault kind independently so mixed anomalies never cross-trigger recovery.
+            streak = (prev[2] + 1) if prev_status == status else 1
+            self.framework_checks[identity]=(token,now,streak)
+            self.framework_anomaly_kind[identity]=status
+            threshold = 2 if status == 'adbd_down' else 3
+            if streak >= threshold:
+                anom = 'adbd_unresponsive' if status == 'adbd_down' else 'framework_hung'
+                self._recover_one(identity,generation,cid,started,anomaly=anom)
         else:
             self.framework_checks.pop(identity,None)
+            self.framework_anomaly_kind.pop(identity, None)
 
-    def _recover_one(self, identity, generation, container, hung_since_boot=None):
+    def _soft_recover_service(self, cid, anomaly):
+        """Tier-1 recovery: restart stuck Android services without restarting the container."""
+        try:
+            if anomaly == 'adbd_unresponsive':
+                out = self.docker.run(
+                    ['exec', cid, '/system/bin/sh', '-c',
+                     'setprop ctl.restart adbd 2>/dev/null || start adbd 2>/dev/null || true; '
+                     'sleep 1; getprop init.svc.adbd 2>/dev/null || true'],
+                    timeout=10,
+                ).strip()
+                return out == 'running'
+            if anomaly == 'framework_hung':
+                self.docker.run(['exec', cid, '/system/bin/sh', '-c',
+                                 'setprop ctl.restart surfaceflinger 2>/dev/null || true; sleep 2'], timeout=10)
+                return self._framework_status(cid) == 'healthy'
+        except Exception:
+            return False
+        return False
+
+    def watchdog_status(self, limit=50):
+        return self.watchdog.status(limit=limit)
+
+    def watchdog_reset(self, identity=None):
+        if identity is not None and (not isinstance(identity, str) or not self.ID.fullmatch(identity)):
+            raise Fault('Invalid instance id', 400)
+        return self.watchdog.reset(identity)
+
+    def _recover_one(self, identity, generation, container, hung_since_boot=None, anomaly=None):
+        anomaly = anomaly or ('framework_hung' if hung_since_boot else 'container_exited')
+        if self.watchdog.is_quarantined(identity):
+            return
+        if self.scheduler.is_protected(identity):
+            return
         with self.lock:
             row = self.row(identity)
             if (row['state'] != 'running' or row['created'] != generation or identity in self.busy_instances
@@ -927,7 +1166,10 @@ class Platform(ImageCatalog):
             count, recent = self.db.execute(
                 "SELECT count(*),max(at) FROM events WHERE id=? AND action='auto-recover' AND result='attempt' AND at>?",
                 (identity, now - 900)).fetchone()
-            if count >= 3 or (count and now - recent < 30 * count):
+            if count >= 3:
+                self.watchdog._maybe_quarantine_after_attempt(identity, anomaly)
+                return
+            if count and now - recent < 30 * count:
                 return
             self.busy_instances.add(identity)
         try:
@@ -938,19 +1180,45 @@ class Platform(ImageCatalog):
                     if (not spec.get('framework_recover') or detail['Id']!=container
                             or state.get('Status')!='running' or state.get('StartedAt')!=hung_since_boot
                             or state.get('OOMKilled') is not False or state.get('Paused')
-                            or self._framework_status(container)!='unavailable'):
+                            or self._framework_status(container) not in ('unavailable', 'adbd_down')):
                         return
                 elif (detail['Id'] != container or state.get('Status') != 'exited'
                         or state.get('Running') is not False or state.get('OOMKilled') is not False
                         or type(state.get('ExitCode')) is not int or state['ExitCode'] in (0, 143)):
                     return
                 self._check_instance_translation(spec, detail)
-                with self.lock:
-                    self.event(identity, 'auto-recover', 'attempt')
-                self._launch(row, detail, reboot=bool(hung_since_boot))
-                self.framework_checks.pop(identity,None)
-                with self.lock:
-                    self.event(identity, 'auto-recover', 'framework-restarted' if hung_since_boot else 'confirmed')
+                attempt_recorded = [False]
+                def _record_attempt():
+                    if not attempt_recorded[0]:
+                        attempt_recorded[0] = True
+                        with self.lock:
+                            self.event(identity, 'auto-recover', 'attempt')
+                def _tier1(_ident, _anom):
+                    if not hung_since_boot:
+                        return False
+                    _record_attempt()
+                    return self._soft_recover_service(container, _anom)
+                def _tier2(_ident, _anom):
+                    _record_attempt()
+                    self._launch(row, detail, reboot=bool(hung_since_boot))
+                    self.framework_checks.pop(identity, None)
+                    with self.lock:
+                        self.event(identity, 'auto-recover', 'framework-restarted' if hung_since_boot else 'confirmed')
+                    return True
+                res = self.watchdog.handle_anomaly(
+                    identity,
+                    anomaly,
+                    is_protected=self.scheduler.is_protected(identity),
+                    is_frozen=bool(state.get('Paused')),
+                    is_busy=False,
+                    bypass_backoff=True,
+                    on_tier1=_tier1 if hung_since_boot else None,
+                    on_tier2=_tier2,
+                )
+                if res.get('tier') == 1 and res.get('outcome') == 'recovered':
+                    self.framework_checks.pop(identity, None)
+                    with self.lock:
+                        self.event(identity, 'auto-recover', 'tier1-service-recovered')
         finally:
             with self.lock:
                 self.busy_instances.discard(identity)
@@ -1279,16 +1547,7 @@ class Platform(ImageCatalog):
                        'remark': src_spec.get('remark', ''), 'bool_start': False}
                 res = self.create(req, 'clone-%s-%d-%s' % (source_id, index, uuid.uuid4().hex[:8]))
                 new_id = res['db_id']
-                copy_base = ['run', '--rm', '--network', 'none', '--pids-limit', '64', '--memory', '128m',
-                             '--label', 'kiloray.probe=' + self.owner,
-                             '--mount', 'type=volume,source=kiloray-data-' + source_id + ',target=/src,readonly',
-                             '--mount', 'type=volume,source=kiloray-data-' + new_id + ',target=/dst']
-                try:
-                    self.docker.run(copy_base + ['--entrypoint', '/system/bin/bootstrap/linker64', image_id,
-                                                 '/system/bin/cp', '-a', '/src/.', '/dst/'], 180)
-                except Fault:
-                    self.docker.run(copy_base + ['--entrypoint', '/system/bin/cp', image_id,
-                                                 '-a', '/src/.', '/dst/'], 180)
+                self._clone_volume('kiloray-data-' + source_id, 'kiloray-data-' + new_id, image_id)
                 with self.lock:
                     row = self.row(new_id)
                     created_rows.append(self.describe(row, self.owned(row)))
@@ -1311,6 +1570,168 @@ class Platform(ImageCatalog):
                 job['finished_at'] = time.time()
                 with self.lock:
                     self.busy_instances.discard(source_id)
+
+    def _read_templates(self):
+        if not self.templates_file.exists():
+            return {}
+        try:
+            data = json.loads(self.templates_file.read_text())
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _write_templates(self, data):
+        tmp = self.templates_file.with_suffix('.tmp')
+        tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + '\n')
+        tmp.replace(self.templates_file)
+
+    @staticmethod
+    def _template_volume_name(image_id):
+        return 'kiloray-tpl-' + hashlib.sha256(str(image_id).encode()).hexdigest()[:16]
+
+    def _template_for_image(self, image_id, *, architecture=None, android_version=None):
+        entry = self._read_templates().get(image_id)
+        if not isinstance(entry, dict):
+            return None
+        if architecture is not None and entry.get('architecture') and entry.get('architecture') != architecture:
+            return None
+        if android_version is not None and entry.get('android') and str(entry.get('android')) != str(android_version):
+            return None
+        return entry.get('volume')
+
+    def _forget_template(self, image_id):
+        with self.lock:
+            data = self._read_templates()
+            if image_id in data:
+                data.pop(image_id, None)
+                self._write_templates(data)
+
+    def _clone_volume(self, source_volume, target_volume, image_id, *, strip_identity=False):
+        copy_base = ['run', '--rm', '--network', 'none', '--pids-limit', '64', '--memory', '128m',
+                     '--label', 'kiloray.probe=' + self.owner,
+                     '--mount', 'type=volume,source=' + source_volume + ',target=/src,readonly',
+                     '--mount', 'type=volume,source=' + target_volume + ',target=/dst']
+        if strip_identity:
+            # Fail fast (`set -e`, no `|| true`): any copy or key/identity cleanup error must
+            # abort template cloning so `create()` cleans up `/dst` and falls back to a fresh boot.
+            script = (
+                'set -e; '
+                'cp -a /src/. /dst/; '
+                'rm -rf /dst/system/users/0/settings_ssaid.xml '
+                '/dst/misc/adb /dst/misc/keystore /dst/misc/vold '
+                '/dst/misc/keychain /dst/system_de/0/accounts_de.db* '
+                '/dst/property/persistent_properties '
+                '/dst/tombstones/* /dst/anr/*'
+            )
+            try:
+                self.docker.run(copy_base + ['--entrypoint', '/system/bin/bootstrap/linker64', image_id,
+                                             '/system/bin/sh', '-c', script], 180)
+            except Fault:
+                self.docker.run(copy_base + ['--entrypoint', '/system/bin/sh', image_id,
+                                             '-c', script], 180)
+            return
+        try:
+            self.docker.run(copy_base + ['--entrypoint', '/system/bin/bootstrap/linker64', image_id,
+                                         '/system/bin/cp', '-a', '/src/.', '/dst/'], 180)
+        except Fault:
+            self.docker.run(copy_base + ['--entrypoint', '/system/bin/cp', image_id,
+                                         '-a', '/src/.', '/dst/'], 180)
+
+    def template_status(self):
+        return {'templates': self._read_templates()}
+
+    def delete_template(self, profile_name):
+        profiles = self.profiles()
+        if profile_name not in profiles:
+            raise Fault('Unknown image profile: ' + str(profile_name), 404)
+        image_id = profiles[profile_name].get('image_id') or profiles[profile_name].get('reference')
+        vol = self._template_for_image(image_id)
+        self._forget_template(image_id)
+        if vol:
+            with suppress(Fault):
+                self.docker.run(['volume', 'rm', '-f', vol], 30)
+        return {'deleted': bool(vol), 'profile': profile_name, 'volume': vol}
+
+    def prewarm_template(self, profile_name, *, boot_timeout=150):
+        """Boot a clean probe container once on a fresh unique volume to capture an atomic Golden /data template."""
+        if not self.privileged:
+            raise Fault('Android runtime not enabled', 503)
+        profiles = self.profiles()
+        if profile_name not in profiles:
+            raise Fault('Unknown image profile: ' + str(profile_name), 404)
+        profile = profiles[profile_name]
+        image_id = profile.get('image_id') or profile.get('reference')
+        # Always allocate a fresh unique volume per prewarm so a locked/busy old template volume
+        # can never be silently reused; atomically swap the pointer only after clean capture.
+        vol_name = self._template_volume_name(image_id) + '-' + uuid.uuid4().hex[:6]
+        probe_name = 'kiloray-tpl-probe-' + uuid.uuid4().hex[:10]
+        spec = {'width': 720, 'height': 1280, 'fps': 30, 'dpi': 320, 'memory': 2048,
+                'cpuset': '', 'dns': [], 'properties': {}, 'arm_translation': profile.get('arm_translation')}
+        args = self._create_args('TPL' + uuid.uuid4().hex[:17].upper(), spec, image_id,
+                                 profile.get('gpu', 'guest'), 0, profile)
+        patched = []
+        skip_next = False
+        for idx, token in enumerate(args):
+            if skip_next:
+                skip_next = False
+                continue
+            if token == '--name':
+                patched += ['--name', probe_name]
+                skip_next = True
+            elif token == '--publish':
+                skip_next = True
+            elif token == '--mount' and idx + 1 < len(args) and ',target=/data' in args[idx + 1]:
+                patched += ['--mount', 'type=volume,source=' + vol_name + ',target=/data']
+                skip_next = True
+            else:
+                patched.append(token)
+        cid = self.docker.run(patched, 60).strip()
+        try:
+            self.docker.run(['start', cid], 30)
+            deadline = time.monotonic() + boot_timeout
+            booted = False
+            while time.monotonic() < deadline:
+                try:
+                    if self.docker.run(['exec', cid, '/system/bin/getprop', 'sys.boot_completed'], 4).strip() == '1':
+                        booted = True
+                        break
+                except Fault:
+                    pass
+                time.sleep(1.5)
+            if not booted:
+                raise Fault('Golden /data template pre-warm timed out waiting for boot', 504)
+            self._optimize_booted_guest('template', cid)
+            self.docker.run(['stop', '--timeout', '10', cid], 30)
+        except Exception:
+            with suppress(Fault):
+                self.docker.run(['rm', '-f', cid], 20)
+            with suppress(Fault):
+                self.docker.run(['volume', 'rm', '-f', vol_name], 20)
+            raise
+        with suppress(Fault):
+            self.docker.run(['rm', '-f', cid], 20)
+        with self.lock:
+            data = self._read_templates()
+            old_vol = (data.get(image_id) or {}).get('volume') if isinstance(data.get(image_id), dict) else None
+            data[image_id] = {
+                'profile': profile_name,
+                'volume': vol_name,
+                'architecture': profile.get('architecture'),
+                'android': str(profile.get('android', '')),
+                'created_at': time.time(),
+            }
+            self._write_templates(data)
+        if old_vol and old_vol != vol_name:
+            with suppress(Fault):
+                self.docker.run(['volume', 'rm', '-f', old_vol], 20)
+        return {
+            'profile': profile_name,
+            'image_id': image_id,
+            'architecture': profile.get('architecture'),
+            'android': str(profile.get('android', '')),
+            'volume': vol_name,
+            'ready': True,
+        }
 
     def clone_status(self):
         jobs = getattr(self, '_clone_jobs', [])
@@ -1387,6 +1808,21 @@ class Platform(ImageCatalog):
         out = self.docker.run(['image', 'prune', '-f'], 60)
         return {'removed': removed, 'pruned': True, 'output': out.strip()}
 
+    def _optimize_booted_guest(self, identity, cid):
+        """Apply universal low-overhead guest settings once Android finishes boot."""
+        try:
+            self.docker.run(['exec', cid, '/system/bin/sh', '-c', UNIVERSAL_BOOT_OPTIMIZE_SCRIPT], timeout=8)
+        except Exception:
+            pass
+
+    def _freeze_guest(self, cid):
+        """Freeze a deep-idle container via cgroup.freeze (0% CPU, cold RAM compressed to zRAM)."""
+        self.docker.run(['pause', cid], timeout=8)
+
+    def _thaw_guest(self, cid):
+        """Thaw a frozen container before restoring CPU quota or handling user/API traffic."""
+        self.docker.run(['unpause', cid], timeout=8)
+
     def _deep_idle_guest(self, cid):
         """Sleep only a lit display and remember ownership in this boot's /dev."""
         # The directory contains no data and vanishes on container restart.
@@ -1414,24 +1850,31 @@ class Platform(ImageCatalog):
         )
 
     def host_metrics(self):
+        from image_capabilities import detect_host_hw_accel
         info = self._host_info()
         with self.lock:
             running_count = self.db.execute("SELECT COUNT(*) FROM instances WHERE state='running'").fetchone()[0]
+        accel = self._detect_hw_accel() if hasattr(self, '_detect_hw_accel') else detect_host_hw_accel()
         return {'kernel_version': info.get('KernelVersion'), 'os_version': info.get('OperatingSystem'),
                 'ncpu': info.get('NCPU'), 'mem_total_bytes': info.get('MemTotal'),
                 'architecture': info.get('Architecture'),
+                'hw_accel': accel,
                 **self.boots.metrics(running_count=running_count, host_cpus=info.get('NCPU')),
                 **self.scheduler.metrics()}
 
     def diagnostics(self):
+        from image_capabilities import detect_host_hw_accel
         try:
             info = self._host_info()
             docker = {'available': True, 'architecture': info.get('Architecture'), 'os': info.get('OSType')}
         except (Fault, OSError) as e:
             docker = {'available': False, 'error': str(e)}
+        accel = self._detect_hw_accel() if hasattr(self, '_detect_hw_accel') else detect_host_hw_accel()
         return {'docker': docker, 'android_runtime_enabled': self.privileged,
                 'device_path_probe_scope': 'controller-host-not-docker-guest',
                 'binderfs': os.path.exists('/dev/binderfs'), 'binfmt_misc': os.path.exists('/proc/sys/fs/binfmt_misc'),
-                'mali': os.path.exists('/dev/mali0'),
-                'dri': os.path.exists('/dev/dri'), 'mpp': os.path.exists('/dev/mpp_service'),
+                'mali': accel['mali'],
+                'rga': accel['rga'],
+                'dri': os.path.exists('/dev/dri'), 'mpp': accel['mpp'],
+                'hw_accel': accel,
                 'profiles': self.profiles(), 'hardware_runtime_verified': False}
