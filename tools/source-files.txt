@@ -267,6 +267,7 @@ desktop/src/workspaceViews.ts
 desktop/tsconfig.json
 desktop/vite.config.ts
 docs/CHANGELOG.md
+docs/android-authenticity-report.md
 docs/i18n/README.en.md
 docs/i18n/README.es.md
 docs/i18n/README.ja.md

@@ -53,7 +53,7 @@ iOS 云机目前为实验功能，需要兼容的 ARM64 Linux 主机。</p>
   - `kiloray-gateway`：原生 Rust 公网 HTTPS / WebSocket 网关与局域网 UDP 发现，ARM64 实测常驻内存从 Node.js `42.3 MB PSS` 降至 **`6.5 MB PSS`**（-84.7%）。
   - `kiloray-relay`：零拷贝 GOP 广播 iOS 视频中继，单机内存从 `127.0 MB PSS` 降至 **`9.1 MB PSS`**（-92.8%）；内置弱网三档自适应降级（Normal → Weak 12fps/420k → UltraWeak 8fps/220k）与 RKMPP / VAAPI / NVENC 硬件编码自动探测，保留一键回退 Node.js 开关。
 - **iOS 原生零 OCR 控件树（`server/ios-uitree/`）**：预编译 Universal Fat（`arm64 + arm64e`）动态库随发行包内置分发，Linux 宿主机一行命令部署即可使用，无需 macOS / Xcode 编译环境。
-- **Android 8.1–16 设备环境一致性与体检**：支持全版本机型模板分区指纹对齐、安全补丁/VBMeta 属性一致性、运行时环境加固与桌面端可视化体检面板。
+- **Android 8.1–16 设备环境一致性与体检**：支持全版本机型模板分区指纹对齐、安全补丁/VBMeta 属性一致性、运行时环境加固与桌面端可视化体检面板。详见 [Android 16 实机认证检测报告](docs/android-authenticity-report.md)。
 - **多主机工作流与资源池**：支持自定义分组的本地加密资源池、多宿主机独立并发槽位调度、单文件 `.kiloray-flow.json` 模板导入导出、行级并发提交锁与异常隔离恢复。
 
 首次安装默认准备 Android 16。x86_64 主机可尝试 Android 16 的 ARM64 应用转译，兼容性取决于应用及镜像。该转译功能不提供 iOS 运行环境。请先核对 [iOS 主机条件](https://github.com/KILORAY/kiloray/blob/main/deploy/linux/README.md#ios-实验性容器)。
