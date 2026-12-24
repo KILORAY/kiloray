@@ -12,7 +12,7 @@
   <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
 
-<p align="center">자체 Linux 호스트에서 클라우드폰을 운영하세요. 데스크톱 앱 하나로 기기를 관리하고 화면을 미러링하며 여러 기기에서 워크플로를 실행할 수 있습니다.</p>
+<p align="center">직접 운영하는 Linux 서버에서 Android 클라우드폰을 실행하세요. macOS 또는 Windows에서 여러 호스트를 한곳에서 관리하고 화면을 미러링하거나 터치 입력을 동기화할 수 있습니다.</p>
 
 <p align="center">
   <a href="https://o0o0o0o0o0o0.xyz/">공식 사이트</a> ·
@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.4** · 주력 플랫폼은 Android입니다. iOS는 실험적으로 지원합니다.
+**[KILORAY 1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)** · 주력 플랫폼은 Android입니다. iOS는 실험적으로 지원합니다.
 
-실행 중인 여러 Android 기기의 CPU와 메모리를 한 번에 조정할 수 있습니다. 네 가지 실행 모드와 앱 스트리밍 설치를 지원하며, 화면 전송이 끊기면 자동으로 다시 연결을 시도합니다.
+탭을 전환해 Android와 iOS 기기를 따로 볼 수 있습니다. Android 기기 일괄 생성 진행 상황은 작업 센터에서 확인하세요. 여러 Android 기기의 터치 입력을 동기화할 때는 주 기기의 화면만 열면 됩니다.
 
 **비즈니스 문의** · Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -45,7 +45,7 @@
 | 기기 및 화면 전송 | ReDroid, 맞춤 이미지, 복제, 백업, 화면 미러링 및 입력 제어를 지원합니다. | iDroid 컨테이너, 화면 미러링, 전원을 끈 기기의 스냅샷 및 복제를 지원합니다. 스냅샷에는 실행 중인 메모리 내용이 포함되지 않습니다. H.264 스트리밍에는 libx264를 지원하는 FFmpeg가 필요합니다. |
 | 자동화 | 시각적 워크플로, 화면의 UI 요소 선택, JavaScript 및 서명된 플러그인을 지원합니다. | 호환되는 스크립트와 플러그인에서 좌표 탭, 스와이프, 일부 시스템 키 입력 및 화면 변화 감지를 사용할 수 있습니다. UI 요소 트리와 시각적 워크플로는 아직 지원하지 않습니다. |
 
-처음 설치할 때는 기본적으로 Android 16을 준비합니다. x86_64 호스트에서는 Android 16의 ARM64 앱 바이너리 변환 기능을 시험해 볼 수 있습니다. 호환성은 앱과 이미지에 따라 다릅니다. 변환 기능은 Android 앱에만 적용됩니다. iOS를 사용하려면 먼저 [iOS 호스트 요구 사항](../../deploy/linux/README.md#ios-实验性容器)을 확인하세요.
+처음 설치할 때는 기본적으로 Android 16을 준비합니다. x86_64 호스트에서는 Android 16의 ARM64 앱 바이너리 변환 기능을 시험해 볼 수 있습니다. 호환성은 앱과 이미지에 따라 다릅니다. 변환 기능은 Android 앱에만 적용됩니다. iOS를 사용하려면 먼저 [iOS 호스트 요구 사항](../../deploy/linux/README.md#ios-实验性容器)을 확인하세요. iOS의 실험용 공유 스토리지 모드에서는 스냅샷과 복제를 지원하지 않습니다.
 
 ## 빠른 시작
 

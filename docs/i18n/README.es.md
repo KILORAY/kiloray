@@ -12,7 +12,7 @@
   <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
 
-<p align="center">Ejecuta dispositivos móviles en tus propios hosts Linux. Desde una sola aplicación de escritorio puedes gestionarlos, ver sus pantallas en directo y ejecutar flujos de trabajo en varios dispositivos a la vez.</p>
+<p align="center">Aloja teléfonos Android en tus propios servidores Linux. Desde macOS o Windows puedes gestionar varios servidores, ver las pantallas en directo y sincronizar los gestos táctiles.</p>
 
 <p align="center">
   <a href="https://o0o0o0o0o0o0.xyz/">Sitio web</a> ·
@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.4** · Android es la plataforma principal. El soporte para iOS es experimental.
+**[KILORAY 1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)** · Android es la plataforma principal. El soporte para iOS es experimental.
 
-Ahora puedes ajustar la CPU y la memoria de varios dispositivos Android en ejecución a la vez. La versión incorpora cuatro modos de consumo, instalación de aplicaciones por streaming y reconexión automática si se interrumpe el vídeo.
+Ahora puedes alternar entre las pestañas de Android y de iOS y seguir el progreso de la creación de dispositivos Android en el Centro de tareas. Para sincronizar los gestos en varios dispositivos Android, basta con abrir la pantalla del dispositivo principal.
 
 **Consultas comerciales** · Contacta con [@KilorayQAQ](https://t.me/KilorayQAQ) en Telegram.
 
@@ -45,7 +45,7 @@ Ahora puedes ajustar la CPU y la memoria de varios dispositivos Android en ejecu
 | Dispositivos y vídeo | ReDroid, imágenes personalizadas, clonación, copias de seguridad, transmisión de pantalla y control remoto. | Contenedores iDroid, transmisión de pantalla, instantáneas de dispositivos apagados y clonación. Las instantáneas excluyen el contenido de la memoria RAM. La transmisión en H.264 requiere FFmpeg con libx264. |
 | Automatización | Flujos de trabajo visuales, selector de elementos de la interfaz, JavaScript y plugins firmados. | Los scripts y plugins compatibles permiten pulsar en coordenadas concretas, deslizar el dedo, enviar determinadas pulsaciones de teclas del sistema y detectar cambios en pantalla. Los árboles de elementos de la interfaz y los flujos visuales no están disponibles. |
 
-El instalador prepara Android 16 de forma predeterminada. En hosts x86_64 puedes probar la traducción de instrucciones para ejecutar aplicaciones ARM64 en Android 16. La compatibilidad depende de la aplicación y de la imagen. La traducción solo se aplica a las aplicaciones de Android. Para iOS, consulta primero los [requisitos del host](../../deploy/linux/README.md#ios-实验性容器).
+El instalador prepara Android 16 de forma predeterminada. En hosts x86_64 puedes probar la traducción de instrucciones para ejecutar aplicaciones ARM64 en Android 16. La compatibilidad depende de la aplicación y de la imagen. La traducción solo se aplica a las aplicaciones de Android. Para iOS, consulta primero los [requisitos del host](../../deploy/linux/README.md#ios-实验性容器). El modo experimental de almacenamiento compartido de iOS no admite instantáneas ni clonación.
 
 ## Inicio rápido
 

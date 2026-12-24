@@ -12,7 +12,7 @@
   <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
 
-<p align="center">Run mobile devices on your own Linux hosts. Manage devices, stream their screens and run workflows across them from one desktop client.</p>
+<p align="center">Run Android cloud phones on your own Linux servers. Manage multiple hosts, mirror screens and sync touch input from macOS or Windows.</p>
 
 <p align="center">
   <a href="https://o0o0o0o0o0o0.xyz/">Website</a> ·
@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.4** · Android is the primary platform. iOS support is experimental.
+**[KILORAY 1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)** · Android is the primary platform. iOS support is experimental.
 
-You can now adjust CPU and memory for several running Android devices at once. This release also adds four power modes, streamed app installation and automatic reconnection after a video interruption.
+Switch between Android and iOS tabs in the same device list. Track Android device creation in Task center. When you sync touch input across Android devices, only the primary device needs a video window.
 
 **Business inquiries** · Contact [@KilorayQAQ](https://t.me/KilorayQAQ) on Telegram.
 
@@ -45,7 +45,7 @@ You can now adjust CPU and memory for several running Android devices at once. T
 | Devices and video | ReDroid, custom images, cloning, backups, streaming and input control | iDroid containers, streaming, snapshots of powered-off devices and cloning. Snapshots exclude live memory. H.264 streaming requires FFmpeg with libx264. |
 | Automation | Visual workflows, a UI element picker, JavaScript and signed plugins | Compatible scripts and plugins can tap coordinates, swipe, send selected system keys and detect screen changes. UI trees and visual workflows are unavailable. |
 
-The installer prepares Android 16 by default. On x86_64 hosts, you can try ARM64 app translation for Android 16. Compatibility depends on the app and image. Translation applies to Android apps only. For iOS, check the [iOS host requirements](../../deploy/linux/README.md#ios-实验性容器) first.
+The installer prepares Android 16 by default. On x86_64 hosts, you can try ARM64 app translation for Android 16. Compatibility depends on the app and image. Translation applies to Android apps only. For iOS, check the [iOS host requirements](../../deploy/linux/README.md#ios-实验性容器) first. The experimental shared storage mode for iOS does not support snapshots or cloning.
 
 ## Quick start
 

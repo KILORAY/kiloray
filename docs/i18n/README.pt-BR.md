@@ -12,7 +12,7 @@
   <strong>Português (Brasil)</strong>
 </p>
 
-<p align="center">Execute dispositivos móveis nos seus próprios hosts Linux. Em um único aplicativo para computador, gerencie os dispositivos, veja as telas ao vivo e execute fluxos de trabalho em vários aparelhos ao mesmo tempo.</p>
+<p align="center">Hospede celulares Android nos seus próprios servidores Linux. No macOS ou Windows, gerencie vários servidores, espelhe as telas e sincronize os toques entre os aparelhos.</p>
 
 <p align="center">
   <a href="https://o0o0o0o0o0o0.xyz/">Site</a> ·
@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.4** · O Android é a plataforma principal. O suporte ao iOS é experimental.
+**[KILORAY 1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)** · O Android é a plataforma principal. O suporte ao iOS é experimental.
 
-Agora você pode ajustar a CPU e a memória de vários dispositivos Android em execução de uma só vez. A versão inclui quatro modos de energia, instalação de apps por streaming e reconexão automática em caso de interrupção do vídeo.
+Use as abas para alternar entre Android e iOS. Acompanhe a criação de dispositivos Android em lote na Central de tarefas. Para sincronizar os toques em vários aparelhos Android, basta abrir a tela do aparelho principal.
 
 **Contato comercial** · Fale com [@KilorayQAQ](https://t.me/KilorayQAQ) pelo Telegram.
 
@@ -45,7 +45,7 @@ Agora você pode ajustar a CPU e a memória de vários dispositivos Android em e
 | Dispositivos e vídeo | ReDroid, imagens personalizadas, clonagem, backups, transmissão de tela e controle remoto. | Contêineres iDroid, transmissão de tela, snapshots de dispositivos desligados e clonagem. Os snapshots não incluem o conteúdo da memória RAM. A transmissão em H.264 exige FFmpeg com libx264. |
 | Automação | Fluxos de trabalho visuais, seletor de elementos da interface, JavaScript e plugins assinados. | Scripts e plugins compatíveis podem simular toques em coordenadas específicas, deslizar pela tela, acionar algumas teclas do sistema e detectar mudanças na tela. A árvore de elementos da interface e os fluxos visuais não estão disponíveis. |
 
-Por padrão, o instalador prepara o Android 16. Em hosts x86_64, você pode testar a tradução de instruções para executar aplicativos ARM64 no Android 16. A compatibilidade depende do aplicativo e da imagem. A tradução se aplica apenas a aplicativos Android. Para usar o iOS, consulte primeiro os [requisitos do host](../../deploy/linux/README.md#ios-实验性容器).
+Por padrão, o instalador prepara o Android 16. Em hosts x86_64, você pode testar a tradução de instruções para executar aplicativos ARM64 no Android 16. A compatibilidade depende do aplicativo e da imagem. A tradução se aplica apenas a aplicativos Android. Para usar o iOS, consulte primeiro os [requisitos do host](../../deploy/linux/README.md#ios-实验性容器). O modo experimental de armazenamento compartilhado do iOS não permite criar snapshots nem clonar dispositivos.
 
 ## Início rápido
 

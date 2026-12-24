@@ -12,29 +12,32 @@
   <a href="https://github.com/KILORAY/kiloray/blob/main/docs/i18n/README.pt-BR.md">Português (Brasil)</a>
 </p>
 
-<p align="center">在自己的 Linux 主机上运行 Android 云机，用 Mac 或 Windows 管理设备、实时投屏和批量执行工作流。</p>
+<p align="center"><strong>一机万象。</strong><br>
+在自己的 Linux 主机上运行 Android 云手机。用 macOS 或 Windows 客户端集中管理多台主机，实时投屏，同步触控。<br>
+iOS 云机目前为实验功能，需要兼容的 ARM64 Linux 主机。</p>
 
 <p align="center">
-  <a href="https://o0o0o0o0o0o0.xyz/">官网</a> ·
-  <a href="https://github.com/KILORAY/kiloray">项目源码</a> ·
   <a href="#快速部署">快速部署</a> ·
-  <a href="https://github.com/KILORAY/kiloray/releases/latest">下载安装包</a> ·
-  <a href="https://o0o0o0o0o0o0.xyz/plugins">插件市场</a> ·
-  <a href="https://o0o0o0o0o0o0.xyz/images">镜像市场</a>
+  <a href="https://github.com/KILORAY/kiloray/releases/latest">下载客户端</a> ·
+  <a href="#平台支持">主机要求</a> ·
+  <a href="docs/CHANGELOG.md">更新与计划</a> ·
+  <a href="https://o0o0o0o0o0o0.xyz/">官网</a>
 </p>
 
-**[KILORAY 1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)**　Android 和 iOS 现在可在「云机管理」中分页切换。打开右上角的任务中心查看建机进度，按 ⌘K 或 Ctrl+K 直接查找并打开运行中的云机。
+## 从一台云机开始
 
-[本次更新与下一步计划](https://github.com/KILORAY/kiloray/blob/main/docs/CHANGELOG.md) · [快速部署](#快速部署)
+第一次使用，先在 Linux 主机上[安装服务端](#快速部署)，再用桌面客户端配对主机、创建云机。**部署和配对无需市场账号或邀请码。**
 
 | 你想做什么 | 从这里开始 |
 | --- | --- |
-| 首次安装并打开一台 Android 云机 | [快速部署](#快速部署) · [主机条件与安装参数](https://github.com/KILORAY/kiloray/blob/main/deploy/linux/README.md) |
-| 无需写代码，给多台云机执行相同操作 | [第一次运行工作流](#第一次运行工作流) · [桌面操作手册](https://github.com/KILORAY/kiloray/blob/main/desktop/README.md) |
-| 登录市场，在一组云机运行插件 | [托管插件](#在桌面端运行托管插件) · [市场账号](https://o0o0o0o0o0o0.xyz/creator) |
-| 给新设备统一预装应用、桌面和配置 | [导入镜像配方](#导入镜像配方) · [镜像定制](https://github.com/KILORAY/kiloray/blob/main/desktop/docs/images.md) · [Android 基础镜像](https://github.com/KILORAY/kiloray/blob/main/resources/redroid-images.json) |
-| 开发一个可以安装和分发的插件 | [离线示例](#插件开发与安装) · [SDK](https://github.com/KILORAY/kiloray/blob/main/plugin-sdk/README.md) · [插件规范](https://github.com/KILORAY/kiloray/blob/main/plugin-standard/README.md) |
+| 选择 Android 版本 | 默认安装 Android 16，也可[选择 Android 8.1 或 9–16](deploy/linux/README.md#选择-android-版本)，具体取决于镜像和主机兼容性 |
+| 在一台电脑上操作多台云机 | [查看多机画面、选择主控云机、同步触控](#4-管理多台云机) |
+| 让新设备带上相同的应用、壁纸和设置 | [导入镜像配方](#导入镜像配方) · [镜像定制](desktop/docs/images.md) · [镜像市场](https://o0o0o0o0o0o0.xyz/images) |
+| 给多台 Android 云机做同一项检查 | [试跑相机启动检查](#第一次运行工作流) · [桌面操作手册](desktop/README.md) |
+| 使用或开发插件 | [插件市场](https://o0o0o0o0o0o0.xyz/plugins) · [运行托管插件](#在桌面端运行托管插件) · [离线示例](#插件开发与安装) · [SDK](plugin-sdk/README.md) · [插件规范](plugin-standard/README.md) |
 | 构建和调试项目 | [源码构建](#源码构建) · [验证与发行](#验证与发行) |
+
+**[v1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)**　Android 和 iOS 分页管理，任务中心可追踪批量建机进度。同步触控时，Android 跟随设备只接收控制指令，无需逐台打开投屏窗口。[查看完整更新和下一步计划](docs/CHANGELOG.md)
 
 ## 平台支持
 
@@ -104,9 +107,11 @@ sudo kiloray pair
 
 ### 4. 管理多台云机
 
-- 在「云机管理」上方切换 Android 和 iOS。两个分页分别记住视图和卡片宽度。iOS 的共享底盘模式暂不支持快照和克隆。
-- 通过右上角「任务中心」查看每批 Android 云机的创建进度。遇到连接中断，先核对已有设备，再对原批次点「重试」。
-- 在「代理管理」里选择「批量导入」，从 TXT、CSV 或 JSON 读取节点。确认预览后再保存到分组。
+- **查看设备**　在「云机管理」切换 Android 和 iOS。两个分页分别记住网格或列表视图以及卡片宽度。iOS 的共享底盘模式暂不支持快照和克隆。
+- **打开投屏**　按 ⌘K 或 Ctrl+K，输入云机名称、设备 ID 或地址。选中运行中的云机，按回车打开独立窗口。
+- **同步触控**　在 Android 分页勾选至少两台运行中的云机，在「设备」栏选择「主控云机」，再点「群控同步」。在主控窗口点击或滑动，其他选中的云机会跟随操作。
+- **跟踪建机进度**　通过右上角「任务中心」查看每批 Android 云机的创建进度。遇到连接中断，先核对已有设备，再对原批次点「重试」。
+- **导入代理**　在「代理管理」里选择「批量导入」，从 TXT、CSV 或 JSON 读取节点。确认预览后再保存到分组。
 
 ## 在桌面端运行托管插件
 
@@ -126,6 +131,8 @@ sudo kiloray pair
 若主机缺少配方指定的基础镜像，点击「下载并导入」。客户端会核对摘要、Android 版本和架构。架构不符时请更换主机或配方。核对新镜像标签后点击「打包并导入」。
 
 ## 第一次运行工作流
+
+公开版提供通用编辑器和设备检查示例。
 
 在「自动化 → 工作流 → 模板」选择「相机启动检查」，预览步骤并创建副本。选择一台测试云机，打开实时画面并试跑。需要根据页面变化做判断时，从画面拾取控件，分别设置找到控件和等待超时后的动作。确认各分支后，再选中多台设备运行。
 
