@@ -26,8 +26,6 @@
 
 Android 和 iOS 雲端手機現在分頁顯示。您可以在「任務中心」追蹤批次建立 Android 裝置的進度。同步觸控時，只需開啟主控 Android 裝置的投影視窗。
 
-**商務合作**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
-
 | 你想做什麼 | 從這裡開始 |
 | --- | --- |
 | 首次安裝並啟動 Android 雲端手機 | [快速部署](#快速部署) · [主機需求與安裝參數](../../deploy/linux/README.md) |
@@ -194,10 +192,8 @@ npm --prefix desktop run typecheck
 
 升級前，請備份 `/var/lib/kiloray`、`/etc/kiloray`、Docker 資料卷與自訂映像檔。保留舊版安裝檔，以及容器仍在掛載的發行版本目錄。你可以依雜湊值選回舊版外掛程式。若要還原外掛程式已在裝置上執行的操作，需另行處理。參閱[主機升級與復原](../../deploy/linux/README.md#运维与升级)和[外掛程式版本回復](../../docs/plugins.md#7-回退移除和撤销信任)。
 
-## 授權與合作
+## 授權
 
 本版本的自有內容適用 [KILORAY 原始碼授權條款 1.0](../../LICENSE)（`LicenseRef-KILORAY-1.0`）。第三條禁止 Anthropic 及其模型讀取、寫入或修改受限制的內容，也禁止任何人透過 Claude、Claude Code 等工具讓這些模型處理受限制的內容。散布時須保留著作權聲明與授權條款全文。
 
 第三方元件及另行授權的內容仍適用各自的授權條款，詳見 [NOTICE](../../NOTICE) 與 [THIRD_PARTY.md](../../THIRD_PARTY.md)。
-
-如需洽談企業部署、外掛程式合作，或讓映像檔支援特定環境，請透過 Telegram 聯絡 [@KilorayQAQ](https://t.me/KilorayQAQ)。

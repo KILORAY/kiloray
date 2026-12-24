@@ -26,8 +26,6 @@
 
 탭을 전환해 Android와 iOS 기기를 따로 볼 수 있습니다. Android 기기 일괄 생성 진행 상황은 작업 센터에서 확인하세요. 여러 Android 기기의 터치 입력을 동기화할 때는 주 기기의 화면만 열면 됩니다.
 
-**비즈니스 문의** · Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
-
 | 목표 | 시작하기 |
 | --- | --- |
 | 첫 Android 기기 설정하기 | [빠른 시작](#빠른-시작) · [호스트 요구 사항과 설치 옵션](../../deploy/linux/README.md) |
@@ -194,10 +192,8 @@ npm --prefix desktop run typecheck
 
 업그레이드하기 전에 `/var/lib/kiloray`, `/etc/kiloray`, Docker 볼륨과 맞춤 이미지를 백업하세요. 이전 설치 프로그램과 컨테이너에 여전히 마운트된 릴리스 디렉터리를 보관하세요. 플러그인은 해시를 지정해 이전 버전으로 되돌릴 수 있습니다. 각 기기에 이미 적용된 변경 사항은 개별적으로 확인하고 되돌려야 합니다. [호스트 업그레이드 및 복구](../../deploy/linux/README.md#运维与升级)와 [플러그인 롤백](../../docs/plugins.md#7-回退移除和撤销信任)을 참조하세요.
 
-## 라이선스 및 비즈니스 문의
+## 라이선스
 
 이번 릴리스에 포함된 KILORAY의 자체 저작물에는 [KILORAY Source License 1.0](../../LICENSE)(`LicenseRef-KILORAY-1.0`)이 적용됩니다. 제3조는 Anthropic과 해당 모델이 라이선스 적용 대상 자료를 읽거나 쓰거나 수정하는 행위를 금지합니다. 또한 누구든지 Claude, Claude Code 등의 도구를 통해 해당 모델이 적용 대상 자료를 처리하도록 허용하는 행위를 금지합니다. 적용 대상 자료 또는 그 상당 부분을 배포할 때는 저작권 표시와 라이선스 전문을 유지해야 합니다.
 
 타사 구성 요소와 별도 라이선스가 적용되는 자료에는 각 라이선스 조건이 계속 적용됩니다. [NOTICE](../../NOTICE)와 [THIRD_PARTY.md](../../THIRD_PARTY.md)를 참조하세요.
-
-기업용 배포, 플러그인 제휴, 이미지 맞춤 설정에 관한 문의는 Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)로 연락하세요.

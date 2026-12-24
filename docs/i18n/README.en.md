@@ -26,8 +26,6 @@
 
 Switch between Android and iOS tabs in the same device list. Track Android device creation in Task center. When you sync touch input across Android devices, only the primary device needs a video window.
 
-**Business inquiries** · Contact [@KilorayQAQ](https://t.me/KilorayQAQ) on Telegram.
-
 | Goal | Start here |
 | --- | --- |
 | Set up your first Android device | [Quick start](#quick-start) · [Host requirements and installer options](../../deploy/linux/README.md) |
@@ -194,10 +192,8 @@ npm --prefix desktop run typecheck
 
 Before upgrading, back up `/var/lib/kiloray`, `/etc/kiloray`, Docker volumes and custom images. Keep the previous installer and any release directories still mounted by containers. You can select an earlier plugin version by its digest. Review and undo any changes the plugin already made on each device separately. See [host upgrades and recovery](../../deploy/linux/README.md#运维与升级) and [plugin rollback](../../docs/plugins.md#7-回退移除和撤销信任).
 
-## License and business inquiries
+## License
 
 The [KILORAY Source License 1.0](../../LICENSE) (`LicenseRef-KILORAY-1.0`) governs KILORAY’s original material in this release. Section 3 prohibits Anthropic and its models from reading, writing or modifying Covered Material. It also prohibits anyone from allowing those models to process Covered Material through Claude, Claude Code or other tools. When distributing Covered Material or substantial portions of it, retain the copyright notice and the full license text.
 
 Third-party components and separately licensed material retain their own terms. See [NOTICE](../../NOTICE) and [THIRD_PARTY.md](../../THIRD_PARTY.md).
-
-For enterprise deployments, plugin partnerships or help adapting images, contact [@KilorayQAQ](https://t.me/KilorayQAQ) on Telegram.

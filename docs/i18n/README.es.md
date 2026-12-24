@@ -26,8 +26,6 @@
 
 Ahora puedes alternar entre las pestañas de Android y de iOS y seguir el progreso de la creación de dispositivos Android en el Centro de tareas. Para sincronizar los gestos en varios dispositivos Android, basta con abrir la pantalla del dispositivo principal.
 
-**Consultas comerciales** · Contacta con [@KilorayQAQ](https://t.me/KilorayQAQ) en Telegram.
-
 | ¿Qué quieres hacer? | Empieza aquí |
 | --- | --- |
 | Configurar tu primer dispositivo Android | [Inicio rápido](#inicio-rápido) · [Requisitos del host y opciones de instalación](../../deploy/linux/README.md) |
@@ -194,10 +192,8 @@ npm --prefix desktop run typecheck
 
 Antes de actualizar, haz una copia de seguridad de `/var/lib/kiloray`, `/etc/kiloray`, los volúmenes de Docker y las imágenes personalizadas. Conserva el instalador anterior y los directorios de versiones que los contenedores aún tengan montados. Puedes seleccionar una versión anterior de un plugin mediante su hash. Revisa y revierte por separado los cambios que el plugin ya haya realizado en cada dispositivo. Consulta [Actualización y recuperación del host](../../deploy/linux/README.md#运维与升级) y [Volver a una versión anterior de un plugin](../../docs/plugins.md#7-回退移除和撤销信任).
 
-## Licencia y consultas comerciales
+## Licencia
 
 La [KILORAY Source License 1.0](../../LICENSE) (`LicenseRef-KILORAY-1.0`) rige el material original de KILORAY incluido en esta versión. La sección 3 prohíbe que Anthropic y sus modelos lean, escriban o modifiquen el material cubierto por la licencia. También prohíbe que cualquier persona permita que esos modelos procesen dicho material mediante Claude, Claude Code u otras herramientas. Al distribuir el material cubierto o partes sustanciales de este, conserva el aviso de derechos de autor y el texto íntegro de la licencia.
 
 Los componentes de terceros y los materiales con licencias independientes conservan sus propias condiciones. Consulta [NOTICE](../../NOTICE) y [THIRD_PARTY.md](../../THIRD_PARTY.md).
-
-Para despliegues empresariales, colaboraciones en el desarrollo de plugins o ayuda con la adaptación de imágenes, contacta con [@KilorayQAQ](https://t.me/KilorayQAQ) en Telegram.

@@ -26,8 +26,6 @@
 
 Use as abas para alternar entre Android e iOS. Acompanhe a criação de dispositivos Android em lote na Central de tarefas. Para sincronizar os toques em vários aparelhos Android, basta abrir a tela do aparelho principal.
 
-**Contato comercial** · Fale com [@KilorayQAQ](https://t.me/KilorayQAQ) pelo Telegram.
-
 | O que você quer fazer? | Por onde começar |
 | --- | --- |
 | Configurar seu primeiro dispositivo Android | [Início rápido](#início-rápido) · [Requisitos do host e opções de instalação](../../deploy/linux/README.md) |
@@ -194,10 +192,8 @@ npm --prefix desktop run typecheck
 
 Antes de atualizar, faça backup de `/var/lib/kiloray`, `/etc/kiloray`, dos volumes do Docker e das imagens personalizadas. Guarde o instalador anterior e os diretórios de versões que os contêineres ainda mantêm montados. É possível selecionar uma versão anterior de um plugin pelo hash. Revise e desfaça separadamente as mudanças que o plugin já fez em cada dispositivo. Consulte [Atualização e recuperação do host](../../deploy/linux/README.md#运维与升级) e [Como reverter a versão de um plugin](../../docs/plugins.md#7-回退移除和撤销信任).
 
-## Licença e contato comercial
+## Licença
 
 A [KILORAY Source License 1.0](../../LICENSE) (`LicenseRef-KILORAY-1.0`) rege o material original do KILORAY incluído nesta versão. A seção 3 proíbe que a Anthropic e seus modelos leiam, escrevam ou modifiquem o material coberto pela licença. Também proíbe que qualquer pessoa permita que esses modelos processem o material por meio do Claude, do Claude Code ou de outras ferramentas. Ao distribuir o material coberto ou partes substanciais dele, mantenha o aviso de direitos autorais e o texto integral da licença.
 
 Componentes de terceiros e materiais com licenças próprias continuam sujeitos aos respectivos termos. Consulte [NOTICE](../../NOTICE) e [THIRD_PARTY.md](../../THIRD_PARTY.md).
-
-Para implantações em empresas, parcerias no desenvolvimento de plugins ou ajuda na adaptação de imagens, fale com [@KilorayQAQ](https://t.me/KilorayQAQ) pelo Telegram.

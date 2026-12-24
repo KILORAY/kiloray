@@ -17,6 +17,8 @@
 iOS 云机目前为实验功能，需要兼容的 ARM64 Linux 主机。</p>
 
 <p align="center">
+  <a href="docs/quickstart/README.md">图文教程</a> ·
+  <a href="docs/quickstart/kiloray-setup.mp4">部署视频</a> ·
   <a href="#快速部署">快速部署</a> ·
   <a href="https://github.com/KILORAY/kiloray/releases/latest">下载客户端</a> ·
   <a href="#平台支持">主机要求</a> ·
@@ -28,16 +30,31 @@ iOS 云机目前为实验功能，需要兼容的 ARM64 Linux 主机。</p>
 
 第一次使用，先在 Linux 主机上[安装服务端](#快速部署)，再用桌面客户端配对主机、创建云机。**部署和配对无需市场账号或邀请码。**
 
+**一台服务器可以同时运行多台云机。** 本次在同一台 ARM64 Linux 服务器上运行了 1 台 Android 和 1 台 iOS 云机，下图是两台设备同时投屏的画面。
+
+**[跟着截图从 SSH 开始](docs/quickstart/README.md)** · **[部署实录 · 5 分 35 秒](docs/quickstart/kiloray-setup.mp4)**
+
+[![Android 和 iOS 同时投屏，点击观看从 SSH 部署到自动化的完整视频](docs/quickstart/images/58-dual.webp)](docs/quickstart/kiloray-setup.mp4)
+
+| 准备做哪一步 | 跟着实机画面操作 |
+| --- | --- |
+| 登录服务器 | [SSH 登录、下载与校验](docs/quickstart/README.md#ssh-登录与下载) · [安装服务和检查镜像](docs/quickstart/README.md#安装服务端) |
+| 连接电脑 | [获取配对码](docs/quickstart/README.md#获取配对码) · [客户端公网配对](docs/quickstart/README.md#连接桌面客户端) |
+| 创建云机 | [Android](docs/quickstart/README.md#创建-android-云机) · [iOS 环境准备](docs/quickstart/README.md#准备-ios-环境) · [iOS 建机](docs/quickstart/README.md#创建-ios-云机) · [Android 触控](docs/quickstart/README.md#打开投屏并测试触控) · [iOS 控制中心](docs/quickstart/README.md#检查-ios-投屏) |
+| 第一次做自动化 | [用节点读取电量](docs/quickstart/README.md#运行可视化工作流) · [Android 电量判断](docs/quickstart/README.md#编写-javascript-自动化) · [iOS 控制中心脚本](docs/quickstart/README.md#编写-ios-自动化) |
+
+### 更多用法
+
 | 你想做什么 | 从这里开始 |
 | --- | --- |
 | 选择 Android 版本 | 默认安装 Android 16，也可[选择 Android 8.1 或 9–16](deploy/linux/README.md#选择-android-版本)，具体取决于镜像和主机兼容性 |
 | 在一台电脑上操作多台云机 | [查看多机画面、选择主控云机、同步触控](#4-管理多台云机) |
 | 让新设备带上相同的应用、壁纸和设置 | [导入镜像配方](#导入镜像配方) · [镜像定制](desktop/docs/images.md) · [镜像市场](https://o0o0o0o0o0o0.xyz/images) |
-| 给多台 Android 云机做同一项检查 | [试跑相机启动检查](#第一次运行工作流) · [桌面操作手册](desktop/README.md) |
+| 给多台 Android 云机做同一项检查 | [第一次运行工作流](#第一次运行工作流) · [桌面操作手册](desktop/README.md) |
 | 使用或开发插件 | [插件市场](https://o0o0o0o0o0o0.xyz/plugins) · [运行托管插件](#在桌面端运行托管插件) · [离线示例](#插件开发与安装) · [SDK](plugin-sdk/README.md) · [插件规范](plugin-standard/README.md) |
 | 构建和调试项目 | [源码构建](#源码构建) · [验证与发行](#验证与发行) |
 
-**[v1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)**　Android 和 iOS 分页管理，任务中心可追踪批量建机进度。同步触控时，Android 跟随设备只接收控制指令，无需逐台打开投屏窗口。[查看完整更新和下一步计划](docs/CHANGELOG.md)
+**[v1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)**　Android 和 iOS 分页管理，任务中心可追踪 Android 批量建机进度。同步触控时，Android 跟随设备只接收控制指令，无需逐台打开投屏窗口。[查看完整更新和下一步计划](docs/CHANGELOG.md)
 
 ## 平台支持
 
@@ -78,13 +95,23 @@ iOS 云机目前为实验功能，需要兼容的 ARM64 Linux 主机。</p>
 
 ### 2. 在 Linux 上安装
 
-在目标服务器执行以下命令，从 GitHub Releases 获取安装脚本和安装包。脚本会校验对应版本的 SHA-256，校验通过后再安装。首次安装时选择客户端能访问的局域网 IPv4。升级会保留已有配对。
+在电脑上打开终端，将下文的 `cloud.example.com` 换成服务器的 IPv4 或域名，用自己的 SSH 账号登录。先核对主机密钥指纹，再按终端提示完成认证。
 
 ```sh
-s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
+ssh root@cloud.example.com
 ```
 
-已登录 root 时省略 `sudo`。只检查环境时，在命令末尾追加 `--check`。手动安装请从 GitHub 下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run.sha256)。
+![SSH 登录服务器并核对 Linux 架构](docs/quickstart/images/01-ssh.webp)
+
+在服务器上选择下面的在线安装，或跟着[视频同款的下载与校验步骤](docs/quickstart/README.md#ssh-登录与下载)手动安装。在线脚本会校验对应版本的 SHA-256。公网直连时在 `--host` 后填写客户端可达的 IPv4 或域名，不带协议和端口。
+
+```sh
+s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && bash -c "$s" -- --host cloud.example.com
+```
+
+以上命令按 root 登录编写。普通管理员将 `&& bash` 换为 `&& sudo bash`。只检查环境时，在命令末尾追加 `--check`。局域网自动发现需使用实际网卡上的私有 IPv4。手动安装请从 GitHub 下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run.sha256)。
+
+![安装器依次校验文件、检查依赖、准备内核和验证 Android 启动](docs/quickstart/images/04-image.webp)
 
 <details>
 <summary>手动校验和安装</summary>
@@ -95,31 +122,49 @@ s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILOR
 sha256sum -c kiloray-linux.run.sha256
 ```
 
-确认后启动安装器。首次安装按提示填写客户端可以访问的主机地址。要自动发现，请填写主机网卡上的局域网 IPv4。留空只提供本机服务。
+确认后启动安装器。以下命令指定地址并隐藏安装结束时的配对码。普通管理员在命令开头加 `sudo env`。若镜像开机检查明确要求 `/dev/ashmem`，按[兼容模块安装步骤](docs/quickstart/README.md#安装服务端)处理。
 
 ```sh
-sudo bash ./kiloray-linux.run
-sudo kiloray status
-sudo kiloray pair
+KILORAY_HIDE_PAIR=1 bash ./kiloray-linux.run --host cloud.example.com
 ```
 
 </details>
 
-完成后执行 `sudo kiloray status` 查看服务和 HTTPS 入口，再用 `sudo kiloray pair` 获取配对码。配对码授予管理权限，请勿将它放入截图、日志、工单或 Git。需要无人值守部署时，见[安装选项和 SSH 部署](https://github.com/KILORAY/kiloray/blob/main/deploy/linux/README.md#安装选项)。
+看到「部署完成」后，执行 `kiloray status` 检查服务和 HTTPS 入口。暂停录屏和共享后，在服务器运行 `kiloray pair` 获取整行配对码。普通管理员请在这两条命令前加 `sudo`。**配对码授予管理权限，请勿将它放入截图、日志、工单或 Git。** 无人值守部署见[安装选项](deploy/linux/README.md#安装选项)。
+
+![执行 kiloray status 核对服务和本地 TLS](docs/quickstart/images/06-status.webp)
 
 ### 3. 配对，创建并验收第一台设备
 
-1. 打开「主机管理 → 扫描」，在目标主机旁点「配对」。跨网段或使用域名时选「添加主机 → 公网配对」。粘贴整行配对码，点「配对」，确认主机在线。
-2. 打开「云机管理 → Android → 新建」，选择主机和已经准备好的 Android 镜像，数量先填 1。点击「创建云机」，等待设备启动。
-3. 打开独立窗口，进入系统设置、滚动列表并返回桌面。关闭窗口再打开，确认能恢复画面和触控。完成单台验收后再增加数量。
+**连接主机**　打开「主机管理 → 添加主机 → 公网配对」，粘贴整行配对码，点击「配对」，确认目标主机在线。同网段也可先「扫描」，在目标主机旁点「配对」。
+
+![粘贴完整配对码并配对](docs/quickstart/images/12-pair.webp)
+
+**创建 Android 云机**　打开「云机管理 → Android → 新建」，选择主机和已经准备好的镜像，数量先填 1。保持自动启动开启，点击「创建云机」。在任务中心确认本批次已完成。
+
+![选择 Android 镜像并创建一台云机](docs/quickstart/images/21-android-create.webp)
+
+**创建 iOS 云机（可选）**　先[准备 ARM64 主机、镜像和投屏依赖](docs/quickstart/README.md#准备-ios-环境)，再打开「云机管理 → iOS → 新建」。本次实测选择 iPhone 14（`iPhone14,7`）、4 GB 和 15 Hz。首次启动要下载和解包固件，本次从创建到显示桌面约 28 分钟。[查看首启耗时与内存调整](docs/quickstart/README.md#检查-ios-投屏)
+
+![iOS 建机时核对兼容性并选择 iPhone 14](docs/quickstart/images/16-capability.webp)
+
+**检查投屏**　单击运行中的云机预览图，在独立窗口里打开设置、滚动列表并返回桌面。关闭窗口再打开，确认能恢复画面和触控。
+
+![从独立窗口控制 Android 设置页面](docs/quickstart/images/27-android-settings.webp)
+
+**试用 iOS 控制中心**　单击 iOS 预览图，在独立投屏窗口下方点圆圈旁的「控制中心」，再点圆形主页键收起。[查看开机和操作步骤](docs/quickstart/README.md#检查-ios-投屏)
+
+![在 iOS 独立投屏窗口打开控制中心](docs/quickstart/images/56-ios-controls.webp)
 
 默认管理和投屏使用 TCP 17443。UDP 7678 仅用于同网段发现。无需将内部 API 和 ADB 端口开放到公网。详见[配对与网络](https://github.com/KILORAY/kiloray/blob/main/deploy/linux/README.md#配对与网络)。
 
 ### 4. 管理多台云机
 
+- **批量创建**　在「新建云机」里填写「数量」。Android 每批 1–12 台，iOS 每批 1–6 台，客户端会逐台提交 iOS 创建请求。实际能同时运行多少台取决于主机的 CPU、可用内存、磁盘性能和应用负载。建议先跑通一台，再分批增加。
 - **查看设备**　在「云机管理」切换 Android 和 iOS。两个分页分别记住网格或列表视图以及卡片宽度。iOS 的共享底盘模式暂不支持快照和克隆。
 - **打开投屏**　按 ⌘K 或 Ctrl+K，输入云机名称、设备 ID 或地址。选中运行中的云机，按回车打开独立窗口。
-- **同步触控**　在 Android 分页勾选至少两台运行中的云机，在「设备」栏选择「主控云机」，再点「群控同步」。在主控窗口点击或滑动，其他选中的云机会跟随操作。
+- **同步触控**　在 Android 或 iOS 的同一分页勾选至少两台运行中的云机，在「设备」栏选择「主控云机」，再点「群控同步」。在主控窗口点击或滑动，其他选中的云机会跟随操作。使用 iOS 群控时请保持从机投屏窗口连接。
+- **批量运行脚本**　单机试跑通过后，进入「自动化 → 脚本编辑 → 批量运行」，勾选与脚本兼容的设备，将「每台主机并发」设为 1–3 台（默认 2 台），点「运行所选」。
 - **跟踪建机进度**　通过右上角「任务中心」查看每批 Android 云机的创建进度。遇到连接中断，先核对已有设备，再对原批次点「重试」。
 - **导入代理**　在「代理管理」里选择「批量导入」，从 TXT、CSV 或 JSON 读取节点。确认预览后再保存到分组。
 
@@ -142,9 +187,13 @@ sudo kiloray pair
 
 ## 第一次运行工作流
 
-公开版提供通用编辑器和设备检查示例。
+进入「自动化 → 可视化编排」（v1.0.4 客户端中叫「工作流」），打开「节点」，搜索并点击「读取电量」。点击「选择云机」，只勾选刚启动的一台 Android 云机，保存选择。点「运行 → 确认运行」，展开结果查看电量。[查看每一步截图](docs/quickstart/README.md#运行可视化工作流)
 
-在「自动化 → 工作流 → 模板」选择「相机启动检查」，预览步骤并创建副本。选择一台测试云机，打开实时画面并试跑。需要根据页面变化做判断时，从画面拾取控件，分别设置找到控件和等待超时后的动作。确认各分支后，再选中多台设备运行。
+![在可视化编排中选择读取电量节点](docs/quickstart/images/32-battery.webp)
+
+![展开运行结果，核对读取电量步骤和日志](docs/quickstart/images/38-logs.webp)
+
+要检查应用启动，可在「可视化编排 → 模板」选择「相机启动检查」并创建副本。打开实时画面，选择一台测试云机试跑。需要根据页面变化做判断时，可从画面拾取控件，分别设置找到控件和等待超时后的动作。
 
 导出的 `.flow.json` 可继续编辑，文件不带目标设备。输入文字、日志与判断条件会保留，分享前请检查内容。导入上限为 128 KiB、64 个节点和 6 层嵌套。
 
@@ -156,7 +205,9 @@ check(Number.isInteger(level), "未读到有效电量")
 return { level, low: level < (params.min ?? 30) }
 ```
 
-给两台设备分别设置参数 `{"min":30}` 和 `{"min":90}`。若两台电量均为 82，前者返回 `low: false`，后者返回 `low: true`。每台的步骤记录和返回值可以单独查看。输入 `openApp` 可按中文名选择已安装应用。详见[脚本、批量参数和异常恢复](https://github.com/KILORAY/kiloray/blob/main/desktop/docs/automation.md)。
+点「参数」，先后用 `{"min":30}` 和 `{"min":90}` 各做一次「单机试跑」。若两次电量均为 82，前者返回 `low: false`，后者返回 `low: true`。想观察云机自动操作，可复制[视频里的完整脚本](docs/quickstart/README.md#编写-javascript-自动化)，它还会打开设置并返回桌面。更多用法见[脚本、批量参数和异常恢复](desktop/docs/automation.md)。
+
+![在脚本编辑中编写自动化并选择试跑云机](docs/quickstart/images/41-code.webp)
 
 ## 插件开发与安装
 
@@ -217,10 +268,8 @@ npm --prefix desktop run test:workspace
 
 升级前备份 `/var/lib/kiloray`、`/etc/kiloray`、Docker 数据卷和自定义镜像。保留旧版安装包及仍被容器挂载的发布目录。插件可按摘要选回旧版本，已执行的设备操作需要单独处理。参阅[主机升级与恢复](https://github.com/KILORAY/kiloray/blob/main/deploy/linux/README.md#运维与升级)和[插件回退](https://github.com/KILORAY/kiloray/blob/main/docs/plugins.md#7-回退移除和撤销信任)。
 
-## 许可与合作
+## 许可
 
 本版自有材料适用 [KILORAY 源码许可协议 1.0](https://github.com/KILORAY/kiloray/blob/main/LICENSE)（`LicenseRef-KILORAY-1.0`）。协议第三条禁止 Anthropic 及其模型读写或修改受限材料，并禁止任何人通过 Claude、Claude Code 等工具让这些模型处理受限材料。分发时须保留版权声明和许可全文。
 
 第三方组件和另行授权的材料沿用各自许可，详见 [NOTICE](https://github.com/KILORAY/kiloray/blob/main/NOTICE) 与 [THIRD_PARTY.md](https://github.com/KILORAY/kiloray/blob/main/THIRD_PARTY.md)。
-
-如需讨论企业部署、插件合作或镜像适配，请通过 Telegram 联系 [@KilorayQAQ](https://t.me/KilorayQAQ)。
