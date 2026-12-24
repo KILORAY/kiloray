@@ -3,6 +3,7 @@
   "主机管理": ["主機管理", "Hosts", "ホスト", "호스트", "Hosts", "Hosts"],
   "系统镜像": ["系統映像", "System images", "システムイメージ", "시스템 이미지", "Imágenes", "Imagens"],
   "机型模板": ["機型範本", "Device profiles", "端末プロファイル", "기기 프로필", "Perfiles de equipo", "Perfis de aparelho"],
+  "资源池": ["資源池", "Resource pool", "リソースプール", "리소스 풀", "Recursos", "Recursos"],
   "代理管理": ["代理管理", "Proxies", "プロキシ", "프록시", "Proxies", "Proxies"],
   "备份与恢复": ["備份與恢復", "Backup & restore", "バックアップと復元", "백업 및 복원", "Copias y restauración", "Backup e restauração"],
   "自动化": ["自動化", "Automation", "自動化", "자동화", "Automatización", "Automação"],

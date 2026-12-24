@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const output = path.resolve(__dirname, '../artifacts/apple-design')
+const output = process.env.KILORAY_UI_OUTPUT || path.resolve(__dirname, '../artifacts/apple-design')
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'kiloray-ui-'))
 if (!app.commandLine.hasSwitch('lang')) app.commandLine.appendSwitch('lang', 'zh-CN')
 app.setPath('userData', temp)
@@ -303,7 +303,7 @@ app.whenReady().then(async () => {
     }
     check('KILORAY branding', await evaluate("document.title === 'KILORAY（千曜）' && document.querySelector('.brand-name').textContent === 'KILORAY'"))
     check('System light appearance', await evaluate("document.documentElement.dataset.theme === 'light'"))
-    check('Ten public pages only', await evaluate("document.querySelectorAll('.nav-item').length === 10 && !document.querySelector('.nav').textContent.includes('AI Agent')"))
+    check('One cloud page for both systems and a resource pool', await evaluate("document.querySelectorAll('.nav-item').length === 11 && document.querySelector('.nav-item[href=\"#/resources\"]') && !document.querySelector('.nav-item[href=\"#/ios\"]') && document.querySelectorAll('#cloud-systems button').length === 2 && !document.querySelector('.nav').textContent.includes('AI Agent')"))
     check('No horizontal document overflow', await evaluate("document.documentElement.scrollWidth <= innerWidth"))
     check('All visible icon buttons have names', await evaluate(`Array.from(document.querySelectorAll('button')).filter(b => b.getClientRects().length && !b.textContent.trim()).every(b => b.getAttribute('aria-label') || b.title)`))
     check('Portrait preview matches 480:854 device ratio', await evaluate(`Array.from(document.querySelectorAll('.preview')).every(p => { const r = p.getBoundingClientRect(); return Math.abs(r.width / r.height - 480 / 854) < .01 })`))
@@ -856,6 +856,7 @@ app.whenReady().then(async () => {
         check('Only stopped guests can export', await evaluate("document.querySelectorAll('[aria-label=导出备份]:enabled').length === 1"))
       }
       if (route === '/automation') {
+        await click('.modebar button[data-mode="script"]')
         await wait("document.querySelector('.studio .code')")
         check('Script workspace opens with a device placeholder', await evaluate("!!document.querySelector('.studio .offline')"))
         await wait("document.querySelector('.cm-content .cm-line span')")
@@ -889,7 +890,7 @@ app.whenReady().then(async () => {
         await wait("!document.querySelector('.point-sheet')")
         await evaluate("const template = document.querySelector('[aria-label=脚本模板]');template.value='settings_shot';template.dispatchEvent(new Event('change'))")
         await wait("document.querySelectorAll('.step-card').length === 4")
-        await click('.modebar button:first-child')
+        await click('.modebar button[data-mode="script"]')
         check('JavaScript draft survives visual mode',await evaluate("document.querySelector('.cm-content').textContent.includes('waitFor(')"))
         check('Template applies without executing a workflow', !requests.some(({path}) => path.includes('/workflow/execute')))
       }

@@ -10,6 +10,7 @@ export interface ImageRecipe {
   base: string
   require_gms?: boolean
   include_gms?: boolean
+  include_attestation?: boolean
   tag: string
   android: number
   architecture: 'arm64' | 'amd64'
@@ -45,11 +46,12 @@ export interface GroupRecord {
 export interface ProxyNode {
   id: string
   name: string
-  protocol: 'socks5' | 'http' | 'ss' | 'ssr' | 'vmess' | 'vless'
+  protocol: 'socks5' | 'http' | 'trojan' | 'ss' | 'ssr' | 'vmess' | 'vless'
   host: string
   port: number
   username?: string
   password?: string
+  group?: string
   extra?: Record<string, any>
   latencyMs?: number | null
 }
@@ -197,6 +199,8 @@ declare global {
       exportImageRecipe(recipe: ImageRecipe): Promise<{saved:boolean;path?:string}>
       buildImageRecipe(recipe: ImageRecipe, host: Pick<HostRecord, 'ip' | 'port'>): Promise<ImageBuildResult>
       onImageBuildProgress(listener: (stage: ImageBuildStage) => void): () => void
+      workspaceInventory(change?: import('./api/workspaceInventory').InventoryChange):
+        Promise<import('./api/workspaceInventory').InventoryResponse>
       getStore(): Promise<DesktopStoreData>
       setStore(next: DesktopStoreData): Promise<DesktopStoreData>
       discoverHosts(timeoutMs?: number, secureOnly?: boolean): Promise<DiscoveryResult[]>
@@ -204,13 +208,14 @@ declare global {
       downloadLinuxInstaller?(): Promise<void>
       remoteBase(ip: string): string | null
       exportRemoteBackup(ip: string, dbId: string): Promise<{ saved: boolean }>
-      phoneMenu(running: boolean, proxyCount?: number): Promise<string | null>
-      openPhoneWindow(opts: { preset?: 'compact' | 'regular' | 'fit'; hostIp: string; port?: number; dbId: string; name?: string; width?: number; height?: number; syncTargets?: string[] }): Promise<{ opened: boolean; reused: boolean }>
+      phoneMenu(running: boolean, proxyCount?: number, osType?: 'android' | 'ios'): Promise<string | null>
+      openPhoneWindow(opts: { osType?: 'android' | 'ios'; preset?: 'compact' | 'regular' | 'fit'; hostIp: string; port?: number; dbId: string; name?: string; width?: number; height?: number; syncTargets?: string[]; syncFollowers?: Array<{ key: string; hostIp: string; port: number; dbId: string; name: string; width: number; height: number; osType?: string }> }): Promise<{ opened: boolean; reused: boolean }>
       fitPhoneWindow(layout: { width: number; height: number; drawer: boolean; preset?: 'compact' | 'regular' | 'fit' }): void
       setAlwaysOnTop(flag: boolean): Promise<boolean>
       broadcastControl(targets: string[], packet: number[]): Promise<{ sent: number }>
       onSyncControl(cb: (packet: number[]) => void): () => void
       onSetSyncTargets(cb: (targets: string[]) => void): () => void
+      onSetSyncFollowers?(cb: (followers: Array<{ key: string; hostIp: string; port: number; dbId: string; name: string; width: number; height: number; osType?: string }>) => void): () => void
       pickFile(opts?: { multi?: boolean; filters?: Array<{ name: string; extensions: string[] }> }): Promise<Array<{ path: string; name: string; size: number }>>
       readFileBase64(filePath: string): Promise<string>
       saveBuffer(defaultName: string, base64: string): Promise<{ saved: boolean; path?: string }>

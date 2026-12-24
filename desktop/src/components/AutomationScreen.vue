@@ -9,7 +9,10 @@
         :disabled="loading" @click="picking ? inspect() : connect()"><RefreshCw :size="15"/></button>
     </div>
     <div class="stage">
-      <canvas ref="canvas" v-show="!picking && live" :style="{ '--ratio': ratio }" :aria-label="$t('实时云机画面')"
+      <img v-if="isIos && !picking && live" ref="iosImg" class="ios-live" :src="iosStreamSrc" :style="{ '--ratio': ratio }" :alt="$t('实时云机画面')" draggable="false"
+        @load="iosLoaded" @error="iosStreamError"
+        @pointerdown="iosPress" @pointermove="iosMove" @pointerup="iosRelease" @pointercancel="iosRelease" @contextmenu.prevent />
+      <canvas v-else-if="!isIos" ref="canvas" v-show="!picking && live" :style="{ '--ratio': ratio }" :aria-label="$t('实时云机画面')"
         @pointerdown="press" @pointermove="move" @pointerup="release" @lostpointercapture="release"
         @pointercancel="release" @wheel="wheel" @contextmenu.prevent />
       <div v-if="!picking && !live" class="state" role="status">
@@ -20,6 +23,7 @@
         <img :src="snapshot" :alt="$t('选择要写入脚本的控件')" draggable="false" @load="loaded"
           @error="failedImage" @mousemove="hover = hit($event)" @mouseleave="hover = undefined" @click="pick" />
         <span v-if="highlight" class="outline" :style="highlight"/>
+        <span v-if="iosPickedPt" class="ios-dot" :style="{ left: iosPickedPt.x * 100 + '%', top: iosPickedPt.y * 100 + '%' }" />
       </div>
       <div class="state" role="status" v-if="picking && (loading || error)">{{ $t(error) || $t('正在获取控件…') }}</div>
     </div>
@@ -31,15 +35,23 @@
       <small role="status">{{ $t(hint) || (live ? $t('可直接点击、拖动和滚动') : $t('连接后可操作云机')) }}</small>
     </div>
     <div v-else class="footer pick">
-      <select :aria-label="$t('当前画面控件')" v-model="selected" :disabled="loading || !named.length" @change="hint = ''">
-        <option :value="undefined">{{ loading ? $t('读取中…') : named.length ? $t('点画面选控件，或在此选择') : $t('未找到可用控件') }}</option>
+      <select :aria-label="$t('当前画面控件')" v-model="selected" :disabled="loading || !named.length" @change="hint = ''; iosPickedPt = null">
+        <option :value="undefined">{{ loading ? $t('读取中…') : named.length ? $t('点画面选控件，或在此选择') : (isIos ? $t('未找到控件，可直接点画面拾取坐标') : $t('未找到可用控件')) }}</option>
         <option class="node" v-for="(node,i) in named" :key="i" :value="node">{{ label(node) }}</option>
       </select>
-      <small v-if="hint || (selected && !selector)" role="status">{{ $t(hint) || $t('匹配到多个控件，请重新选择') }}</small>
+      <div v-if="selected && !selector" class="actions">
+        <small role="status">{{ $t('匹配到多个控件，请重新选择') }}</small>
+        <button v-if="isIos" class="sm" @click="insertSelectedBoundsTap">{{ $t('按坐标点击此控件') }}</button>
+      </div>
+      <small v-else-if="hint" role="status">{{ $t(hint) }}</small>
       <div v-else-if="selector" class="actions">
         <button class="primary sm" :disabled="selected?.enabled === false" @click="insert('tap')">{{ $t('插入点击') }}</button>
         <button class="sm" @click="insert('wait')">{{ $t('等待出现') }}</button>
         <button class="sm" @click="insert('if')">{{ $t('条件判断') }}</button>
+      </div>
+      <div v-else-if="isIos && iosPickedPt" class="actions">
+        <small class="mono">({{ iosPickedPt.x }}, {{ iosPickedPt.y }})</small>
+        <button class="primary sm" @click="insertIosTap">{{ $t('插入坐标点击') }}</button>
       </div>
       <small v-else>{{ $t('画面已定格，选取时不会操作云机') }}</small>
     </div>
@@ -57,6 +69,12 @@ import { type UiNode, hitNode, uniqueSelector } from '@/automationPicker'
 const props = defineProps<{ device: DeviceItem; guided?: boolean }>()
 const emit = defineEmits<{ insert: [text: string]; node: [kind: string, selector: Record<string,string>, label: string] }>()
 const keys = [{label:'返回', code:4, icon:ArrowLeft}, {label:'主页',code:3,icon:Circle}, {label:'多任务',code:187,icon:Square}]
+const isIos = computed(() => props.device.os_type === 'ios' || /^IOS[A-F0-9]{20}$/.test(props.device.db_id))
+const iosImg = ref<HTMLImageElement>()
+const iosSeq = ref(0)
+const iosPickedPt = ref<{ x: number; y: number } | null>(null)
+const iosPanelBase = computed(() => `${baseUrl(props.device.host_ip, props.device.host_port || 18182)}/ios_api/v1/panel/${encodeURIComponent(props.device.db_id)}`)
+const iosStreamSrc = computed(() => `${iosPanelBase.value}/stream.mjpg?s=${iosSeq.value}`)
 const canvas = ref<HTMLCanvasElement>()
 const ratio = ref(9/16), live = ref(false), failure = ref(''), hint = ref('')
 const picking = ref(false), loading = ref(false), error = ref(''), snapshot = ref('')
@@ -81,6 +99,12 @@ async function connect() {
   const id = generation
   const d = props.device
   failure.value = hint.value = ''
+  if (isIos.value) {
+    ratio.value = 780 / 1688
+    iosSeq.value++
+    live.value = true
+    return
+  }
   function retry() {
     if (generation !== id) return
     disconnect()
@@ -150,7 +174,60 @@ function wheel(e:WheelEvent) {
   e.preventDefault()
   send(encodeScrollEvent(...point(e), -e.deltaX/120, -e.deltaY/120))
 }
+function iosPost(subpath: string, body: Record<string, any>) {
+  fetch(`${iosPanelBase.value}/${subpath}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  }).catch(() => {})
+}
+function iosCoords(e: PointerEvent | MouseEvent, el?: HTMLElement | null) {
+  const target = el || iosImg.value
+  if (!target) return [0.5, 0.5]
+  const r = target.getBoundingClientRect()
+  return [
+    Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width))),
+    Math.min(1, Math.max(0, (e.clientY - r.top) / Math.max(1, r.height)))
+  ]
+}
+function iosLoaded(e: Event) {
+  const img = e.target as HTMLImageElement
+  if (img.naturalWidth > 0 && img.naturalHeight > 0) ratio.value = img.naturalWidth / img.naturalHeight
+}
+function iosStreamError() {
+  if (!isIos.value || picking.value) return
+  live.value = false
+  failure.value = 'iOS 投屏重连中…'
+  timer = window.setTimeout(() => { if (isIos.value) connect() }, 2000)
+}
+let iosDown = false
+function iosPress(e: PointerEvent) {
+  if (picking.value || e.button !== 0) return
+  e.preventDefault()
+  ;(e.currentTarget as HTMLElement)?.setPointerCapture?.(e.pointerId)
+  iosDown = true
+  const [x, y] = iosCoords(e)
+  iosPost('api/touch', { phase: 0, x, y })
+}
+function iosMove(e: PointerEvent) {
+  if (!iosDown || picking.value) return
+  const [x, y] = iosCoords(e)
+  iosPost('api/touch', { phase: 1, x, y })
+}
+function iosRelease(e: PointerEvent) {
+  if (!iosDown) return
+  iosDown = false
+  const [x, y] = iosCoords(e)
+  iosPost('api/touch', { phase: 2, x, y })
+}
 function sendKey(code:number) {
+  if (isIos.value) {
+    if (!live.value || picking.value) return
+    if (code === 4) iosPost('api/swipe', { x0: 0.02, y0: 0.5, x1: 0.68, y1: 0.5, duration: 0.22 })
+    else if (code === 3) iosPost('api/swipe', { x0: 0.5, y0: 0.995, x1: 0.5, y1: 0.4, duration: 0.25 })
+    else if (code === 187) iosPost('api/swipe', { x0: 0.85, y0: 0.0, x1: 0.85, y1: 0.45, duration: 0.25 })
+    return
+  }
   if (live.value && !picking.value && send(encodeKeyEvent(0,code))) send(encodeKeyEvent(1,code))
 }
 function resume() {
@@ -158,13 +235,31 @@ function resume() {
   picking.value = loading.value = false
   error.value = hint.value = snapshot.value = ''
   selected.value = hover.value = undefined
+  iosPickedPt.value = null
   nodes.value = []
 }
+const iosTreeDims = ref<{ w: number; h: number } | null>(null)
 async function inspect() {
   release()
   resume()
   picking.value = loading.value = true
+  iosTreeDims.value = null
   const id = capture, d = props.device
+  if (isIos.value) {
+    try {
+      const res = await apiRequest(d.host_ip, '/ios_api/v1/ui_tree?id=' + encodeURIComponent(d.db_id), undefined, { port: d.host_port || 18182, timeoutMs: 8000 })
+      if (id !== capture) return
+      if (res.code === 200 && Array.isArray(res.data?.nodes)) {
+        nodes.value = res.data.nodes
+        if (res.data.width > 0 && res.data.height > 0) {
+          iosTreeDims.value = { w: Number(res.data.width), h: Number(res.data.height) }
+        }
+      }
+    } catch { /* fallback to coordinate pick if tree unavailable */ }
+    if (id !== capture) return
+    snapshot.value = `${iosPanelBase.value}/snapshot.jpg?t=${Date.now()}`
+    return
+  }
   try {
     const res = await apiRequest(d.host_ip, '/v1/automation', { op:'inspect', device:d.db_id }, {port:d.host_port,timeoutMs:20000})
     if (id !== capture) return
@@ -178,8 +273,9 @@ async function inspect() {
 const size = ref({w:1,h:1})
 function loaded(e: Event) {
   const img = e.target as HTMLImageElement
-  size.value = {w:img.naturalWidth,h:img.naturalHeight}
-  frozenRatio.value = size.value.w / size.value.h
+  const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1
+  size.value = (isIos.value && iosTreeDims.value) ? iosTreeDims.value : { w: nw, h: nh }
+  frozenRatio.value = nw / nh
   loading.value = false
 }
 function failedImage() {
@@ -196,8 +292,35 @@ function hit(event: MouseEvent) {
   return hitNode(named.value, (event.clientX-r.left)*size.value.w/r.width, (event.clientY-r.top)*size.value.h/r.height)
 }
 function pick(e: MouseEvent) {
-  selected.value = hit(e)
-  hint.value = selected.value ? '' : '这里没有控件，试试点文字或图标'
+  const matched = hit(e)
+  if (matched) {
+    selected.value = matched
+    iosPickedPt.value = null
+    hint.value = ''
+    return
+  }
+  if (isIos.value) {
+    selected.value = undefined
+    const [x, y] = iosCoords(e, e.currentTarget as HTMLElement)
+    iosPickedPt.value = { x: Number(x.toFixed(3)), y: Number(y.toFixed(3)) }
+    return
+  }
+  selected.value = undefined
+  hint.value = '这里没有控件，试试点文字或图标'
+}
+function insertIosTap() {
+  if (!iosPickedPt.value) return
+  const { x, y } = iosPickedPt.value
+  resume()
+  emit('insert', `await tapPoint(${x}, ${y})`)
+}
+function insertSelectedBoundsTap() {
+  if (!selected.value?.bounds) return
+  const [x1, y1, x2, y2] = selected.value.bounds
+  const cx = Number((((x1 + x2) / 2) / Math.max(1, size.value.w)).toFixed(3))
+  const cy = Number((((y1 + y2) / 2) / Math.max(1, size.value.h)).toFixed(3))
+  resume()
+  emit('insert', `await tapPoint(${cx}, ${cy})`)
 }
 const highlight = computed(() => {
   const node = hover.value || selected.value
@@ -220,7 +343,7 @@ function insert(kind:string) {
   emit('insert',text)
 }
 onMounted(connect)
-watch(() => props.device.tcp_port, () => { resume(); connect() })
+watch(() => [props.device.db_id, props.device.tcp_port], () => { resume(); connect() })
 onBeforeUnmount(() => { capture++; disconnect() })
 </script>
 <style scoped>
@@ -230,8 +353,9 @@ onBeforeUnmount(() => { capture++; disconnect() })
 .segmented { flex:1; }
 .segmented button { flex:1 1 auto; white-space:normal; line-height:1.2; padding:5px 3px; min-height:29px; }
 .stage { position:relative; container-type:size; display:grid; place-items:center; background:var(--well); overflow:hidden; }
-.stage canvas,.preview { width:min(calc(100cqw - 20px),calc((100cqh - 20px)*var(--ratio))); aspect-ratio:var(--ratio); border-radius:9px; overflow:hidden; box-shadow:0 0 0 1px #13131355,0 4px 12px #15151515; }
-canvas { touch-action:none; cursor:pointer; }
+.stage canvas,.stage .ios-live,.preview { width:min(calc(100cqw - 20px),calc((100cqh - 20px)*var(--ratio))); aspect-ratio:var(--ratio); border-radius:9px; overflow:hidden; box-shadow:0 0 0 1px #13131355,0 4px 12px #15151515; }
+canvas,.ios-live { touch-action:none; cursor:pointer; }
+.ios-dot { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; border:2px solid #fff; background:var(--accent); box-shadow:0 0 0 2px rgba(0,0,0,.45); pointer-events:none; }
 canvas:active { cursor:grabbing; }
 .preview { position:relative; }
 .preview img { width:100%;height:100%;display:block;cursor:crosshair; }

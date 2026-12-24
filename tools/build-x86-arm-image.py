@@ -71,19 +71,46 @@ def validate_overlay(overlay_dir, bridge):
     return {'bridge': bridge, 'file_count': len(manifest), 'overlay_sha256': overall, 'files': manifest}
 
 
-def register_profile(state_dir, profile_name, tag, android_version, bridge, overlay_sha, image_id):
+def detect_host_gpu():
+    """Prefer Intel/AMD DRM render nodes (i915/xe/amdgpu) over nouveau/software."""
+    dri = pathlib.Path('/dev/dri')
+    if not dri.is_dir():
+        return 'guest', None
+    preferred = []
+    fallback = []
+    for node in sorted(dri.glob('renderD*')):
+        uevent = pathlib.Path('/sys/class/drm') / node.name / 'device/uevent'
+        driver = ''
+        if uevent.is_file():
+            for line in uevent.read_text(errors='ignore').splitlines():
+                if line.startswith('DRIVER='):
+                    driver = line.split('=', 1)[1].strip().lower()
+                    break
+        if driver in ('i915', 'xe', 'amdgpu', 'radeon'):
+            preferred.append(str(node))
+        elif driver and driver != 'nouveau':
+            fallback.append(str(node))
+    chosen = (preferred or fallback or [None])[0]
+    return ('host', chosen) if chosen else ('guest', None)
+
+
+def register_profile(state_dir, profile_name, tag, android_version, bridge, overlay_sha, image_id,
+                     gpu='guest', gpu_node=None):
     """Caller holds images.lock and verified the exact published tag."""
     profile_file = pathlib.Path(state_dir) / 'images.json'
     profiles = json.loads(profile_file.read_text()) if profile_file.exists() else {}
     require(profile_name not in profiles and not any(p.get('reference') == tag for p in profiles.values()),
             '已有同名配置或镜像，已保留原来的配置', 409)
     require(re.fullmatch(DIGEST, image_id), '无效的镜像 ID')
-    profiles[profile_name] = {
+    entry = {
         'reference': tag, 'image_id': image_id,
-        'architecture': 'x86_64', 'android': str(android_version), 'gpu': 'guest',
+        'architecture': 'x86_64', 'android': str(android_version), 'gpu': gpu,
         'arm_translation': bridge, 'overlay_sha256': overlay_sha,
         'imported': True, 'validated': False,
     }
+    if gpu == 'host' and gpu_node:
+        entry['gpu_node'] = gpu_node
+    profiles[profile_name] = entry
     ImageCatalog(state_dir, None)._write_profiles(profiles)
 
 
@@ -165,7 +192,14 @@ def build(docker, args, summary):
     ensure_new_tag(docker, tag)
     docker.run(['image', 'tag', image_id, tag])
     require(inspect_image(docker, tag, 'amd64')['Id'] == image_id, '发布后镜像 ID 不符')
-    register_profile(args.state, profile_name, tag, args.android, args.bridge, summary['overlay_sha256'], image_id)
+    gpu_mode = getattr(args, 'gpu', 'guest')
+    gpu_node = None
+    if gpu_mode == 'auto':
+        gpu_mode, gpu_node = detect_host_gpu()
+    elif gpu_mode == 'host':
+        _, gpu_node = detect_host_gpu()
+    register_profile(args.state, profile_name, tag, args.android, args.bridge, summary['overlay_sha256'], image_id,
+                     gpu=gpu_mode, gpu_node=gpu_node)
     return dict(built=True, profile=profile_name, image=tag, bridge=args.bridge, image_id=image_id, validated=False)
 
 
@@ -177,6 +211,7 @@ def main():
     parser.add_argument('--overlay', type=pathlib.Path, required=True)
     parser.add_argument('--socket', default='/var/run/docker.sock')
     parser.add_argument('--state', type=pathlib.Path, default=SERVICE / 'state/linux-runtime')
+    parser.add_argument('--gpu', choices=['auto', 'host', 'guest'], default='auto')
     parser.add_argument('--verify-only', action='store_true')
     args = parser.parse_args()
 

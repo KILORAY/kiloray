@@ -2,6 +2,9 @@
   "name": "kiloray-host",
   "version": "1.0.3",
   "private": true,
+  "scripts": {
+    "dev": "npm --prefix desktop run build && npm --prefix desktop start --"
+  },
   "description": "KILORAY media relay for local development",
   "dependencies": { "ws": "file:deploy/linux/vendor/ws-8.20.0.tgz" }
 }

@@ -51,6 +51,21 @@ class PortRegistry:
         return [18200 + slot * 3 + i for i in range(3)]
 
 
+def ios_relay_binary():
+    if os.environ.get('KILORAY_RELAY_ENGINE', '').strip().lower() == 'node':
+        return None
+    candidates = [
+        os.environ.get('KILORAY_RUST_RELAY_BIN', '').strip(),
+        str(SERVER / 'bin' / 'kiloray-relay'),
+        '/opt/kiloray-rust/bin/kiloray-relay',
+        shutil.which('kiloray-relay') or '',
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
+
+
 def ios_relays(upstream):
     with urllib.request.urlopen(upstream + '/ios_api/v1/list?probe=0', timeout=5) as response:
         result = json.load(response)
@@ -192,15 +207,17 @@ def main():
                             process.terminate()
                         attempts.pop(identity, None)
                         revisions.pop(identity, None)
+                rust_ios_relay = ios_relay_binary()
                 for key, irow in (ios_targets or {}).items():
                     if key in children and children[key].poll() is None:
                         continue
                     if now < attempts.get(key, 0):
                         continue
-                    launch(key, [node, str(SERVER / 'ios-stream-relay.cjs'),
-                                 '--instance-id', irow['id'],
-                                 '--panel-host', '127.0.0.1', '--panel-port', str(irow['panel_port']),
-                                 '--ws-host', '127.0.0.1', '--ws-port', str(irow['ws_port'])])
+                    relay_args = ['--instance-id', irow['id'],
+                                  '--panel-host', '127.0.0.1', '--panel-port', str(irow['panel_port']),
+                                  '--ws-host', '127.0.0.1', '--ws-port', str(irow['ws_port'])]
+                    cmd = ([rust_ios_relay] + relay_args) if rust_ios_relay else ([node, str(SERVER / 'ios-stream-relay.cjs')] + relay_args)
+                    launch(key, cmd)
                     attempts[key] = now + 10
                 for key, row in sim_targets.items():
                     if key in children and children[key].poll() is None:

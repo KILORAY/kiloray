@@ -205,6 +205,17 @@ function restore():{plans:Plan[];active:string} {
   return {plans:[first],active:first.id}
 }
 const initial=restore(),plans=ref(initial.plans),active=ref(initial.active),saved=ref('本机自动保存')
+function onSelectFlowPlan(ev: Event) {
+  const detail = (ev as CustomEvent<{ id?: string; name?: string }>).detail
+  if (!detail?.id) return
+  let existing = plans.value.find(p => p.id === detail.id)
+  if (!existing) {
+    existing = { ...newPlan(detail.name || '我的流程'), id: detail.id }
+    plans.value = [existing, ...plans.value]
+  }
+  active.value = existing.id
+}
+window.addEventListener('kiloray:select-flow-plan', onSelectFlowPlan)
 const plan=computed(()=>plans.value.find(p=>p.id===active.value)||plans.value[0])
 const query=ref(''),draft=ref<string[]>([]),panel=ref<'choose'|'confirm'>()
 function close(){panel.value=undefined}

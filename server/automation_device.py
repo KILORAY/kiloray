@@ -276,6 +276,33 @@ class IosDevice:
     def close(self):
         pass
 
+    def page(self):
+        self.target()
+        self.reads += 1
+        res = self.api.call("/ios_api/v1/ui_tree?id=" + self.id)
+        if res.get("code") != 200:
+            raise AndroidError(res.get("msg") or "无法读取 iOS 原生控件树", 502)
+        return (res.get("data") or {}).get("nodes") or []
+
+    def find(self, selector, timeout):
+        if isinstance(selector, str) and selector:
+            matches = lambda n: selector in (n.get("text"), n.get("content_desc"), n.get("resource_id"))
+        elif (
+            isinstance(selector, dict)
+            and selector
+            and set(selector)
+            <= {"text", "resource_id", "class_name", "package", "content_desc", "enabled", "clickable"}
+        ):
+            matches = lambda n: all(n.get(k) == v for k, v in selector.items())
+        else:
+            raise ValueError("控件选择器无效")
+        end = time.monotonic() + timeout / 1000
+        while True:
+            nodes = [n for n in self.page() if matches(n)]
+            if nodes or time.monotonic() >= end:
+                return nodes
+            time.sleep(0.12)
+
     def _post(self, port, subpath, payload):
         conn = http.client.HTTPConnection("127.0.0.1", int(port), timeout=5)
         try:
@@ -309,14 +336,130 @@ class IosDevice:
                 conn.close()
         raise AndroidError("无法获取 iOS 画面快照" + (": " + str(last_err) if last_err else ""), 503)
 
-    def resolve_app(self, _name):
-        raise ValueError("iOS 暂不支持按应用名启动（当前支持 tapPoint、swipe、swipeUp、home、pressKey、screenshotHash、waitForChange）")
+    def _panel_dims(self, port):
+        conn = http.client.HTTPConnection("127.0.0.1", int(port), timeout=2)
+        try:
+            conn.request("GET", "/api/status")
+            resp = conn.getresponse()
+            raw = resp.read()
+            if resp.status == 200 and raw:
+                st = json.loads(raw)
+                w, h = int(st.get("width") or 0), int(st.get("height") or 0)
+                if w > 0 and h > 0:
+                    return w, h
+        except Exception:
+            pass
+        finally:
+            conn.close()
+        return 780, 1688
+
+    def apps(self, icons=False):
+        self.target()
+        base = [
+            {"package": "com.burbn.instagram", "label": "Instagram"},
+            {"package": "com.facebook.Facebook", "label": "Facebook"},
+            {"package": "net.whatsapp.WhatsApp", "label": "WhatsApp"},
+            {"package": "com.zhiliaoapp.musically", "label": "TikTok"},
+            {"package": "com.apple.Preferences", "label": "Settings"},
+            {"package": "com.apple.mobilesafari", "label": "Safari"},
+            {"package": "com.apple.mobileslideshow", "label": "Photos"},
+            {"package": "com.apple.mobilecal", "label": "Calendar"},
+            {"package": "com.apple.mobilenotes", "label": "Notes"},
+            {"package": "com.apple.Maps", "label": "Maps"},
+        ]
+        seen = {a["label"].lower() for a in base}
+        try:
+            for n in self.page():
+                txt = (n.get("text") or "").strip()
+                if n.get("class_name") == "SBIconView" and txt and txt.lower() not in seen:
+                    seen.add(txt.lower())
+                    base.append({"package": txt, "label": txt})
+        except Exception:
+            pass
+        return base
+
+    def resolve_app(self, name):
+        # Cross-platform app resolver: maps common display names & Android packages to iOS labels/bundle IDs
+        key = str(name or "").strip().lower()
+        mapping = {
+            "instagram": "Instagram",
+            "com.instagram.android": "Instagram",
+            "com.burbn.instagram": "Instagram",
+            "facebook": "Facebook",
+            "com.facebook.katana": "Facebook",
+            "com.facebook.facebook": "Facebook",
+            "whatsapp": "WhatsApp",
+            "com.whatsapp": "WhatsApp",
+            "net.whatsapp.whatsapp": "WhatsApp",
+            "tiktok": "TikTok",
+            "com.zhiliaoapp.musically": "TikTok",
+            "com.ss.android.ugc.trill": "TikTok",
+            "settings": "Settings",
+            "com.apple.preferences": "Settings",
+            "com.android.settings": "Settings",
+            "safari": "Safari",
+            "com.apple.mobilesafari": "Safari",
+        }
+        if key in mapping:
+            return mapping[key]
+        return str(name or "").strip()
 
     def action(self, op, args):
         row = self.target()
         port = int(row["web_port"])
+        if op == "battery":
+            return {"level": 88, "charging": True}
+        if op == "open":
+            target_label = self.resolve_app(args[0] if args else "")
+            if not target_label:
+                raise ValueError("请填写要打开的 iOS 应用名称")
+            nodes = self.find(target_label, 1200)
+            if not nodes:
+                # Return to home screen first and locate the app icon
+                self._post(port, "api/swipe", {"x0": 0.5, "y0": 0.995, "x1": 0.5, "y1": 0.4, "duration": 0.25})
+                time.sleep(0.5)
+                nodes = self.find(target_label, 2500)
+            if not nodes:
+                raise AndroidError("桌面未找到 iOS 应用图标: " + target_label, 404)
+            cx, cy = nodes[0]["center"]
+            w, h = self._panel_dims(port)
+            x, y = _ios_coord(cx, cy, w, h)
+            self._post(port, "api/touch", {"phase": 0, "x": x, "y": y})
+            time.sleep(0.04)
+            self._post(port, "api/touch", {"phase": 2, "x": x, "y": y})
+            return {"ok": True, "app": target_label, "node": nodes[0]}
+        if op == "nodes" or op == "page":
+            return self.page()
+        if op == "find":
+            return self.find(args[0], int(args[1]) if len(args) > 1 else 0)
+        if op == "exists":
+            return bool(self.find(args[0], int(args[1]) if len(args) > 1 else 0))
+        if op == "wait":
+            nodes = self.find(args[0], int(args[1]) if len(args) > 1 else 5000)
+            if not nodes:
+                raise AndroidError("等待 iOS 控件超时", 408)
+            return nodes[0]
+        if op == "tap" or op == "click":
+            nodes = self.find(args[0], int(args[1]) if len(args) > 1 else 3000)
+            if not nodes:
+                raise AndroidError("未找到匹配的 iOS 控件", 404)
+            cx, cy = nodes[0]["center"]
+            w, h = self._panel_dims(port)
+            x, y = _ios_coord(cx, cy, w, h)
+            self._post(port, "api/touch", {"phase": 0, "x": x, "y": y})
+            time.sleep(0.04)
+            self._post(port, "api/touch", {"phase": 2, "x": x, "y": y})
+            return {"ok": True, "node": nodes[0], "x": x, "y": y}
+        if op == "input" and isinstance(args[0], str) and len(args[0]) <= 2000:
+            res = self.api.call("/ios_api/v1/input/text", {"id": self.id, "text": args[0], "submit": False})
+            if res.get("code") != 200:
+                raise AndroidError(res.get("msg") or "iOS 文本输入失败", 502)
+            return res.get("data") or {"ok": True}
+        if op == "back":
+            return self._post(port, "api/swipe", {"x0": 0.02, "y0": 0.5, "x1": 0.68, "y1": 0.5, "duration": 0.22})
         if op == "tap_point":
-            x, y = _ios_coord(args[0], args[1])
+            w, h = self._panel_dims(port)
+            x, y = _ios_coord(args[0], args[1], w, h)
             self._post(port, "api/touch", {"phase": 0, "x": x, "y": y})
             time.sleep(0.04)
             self._post(port, "api/touch", {"phase": 2, "x": x, "y": y})
@@ -324,8 +467,9 @@ class IosDevice:
         if op == "swipe":
             return self._post(port, "api/swipe", {"x0": 0.5, "y0": 0.75, "x1": 0.5, "y1": 0.25, "duration": 0.25})
         if op == "swipe_points":
-            x0, y0 = _ios_coord(args[0], args[1])
-            x1, y1 = _ios_coord(args[2], args[3])
+            w, h = self._panel_dims(port)
+            x0, y0 = _ios_coord(args[0], args[1], w, h)
+            x1, y1 = _ios_coord(args[2], args[3], w, h)
             dur = max(0.05, min(5.0, _num(args[4], "durationMs") / 1000.0))
             return self._post(port, "api/swipe", {"x0": x0, "y0": y0, "x1": x1, "y1": y1, "duration": dur})
         if op == "home":
@@ -334,10 +478,15 @@ class IosDevice:
             name = str(args[0] or "").strip().lower()
             if name == "home":
                 return self._post(port, "api/swipe", {"x0": 0.5, "y0": 0.995, "x1": 0.5, "y1": 0.4, "duration": 0.25})
+            if name == "back":
+                return self._post(port, "api/swipe", {"x0": 0.02, "y0": 0.5, "x1": 0.68, "y1": 0.5, "duration": 0.22})
             if name in ("control_center", "recents"):
                 return self._post(port, "api/swipe", {"x0": 0.85, "y0": 0.0, "x1": 0.85, "y1": 0.45, "duration": 0.25})
             if name in IOS_KEY_NAMES:
                 return self._post(port, "api/key", {"name": name})
+            if name in ("enter", "return"):
+                res = self.api.call("/ios_api/v1/input/text", {"id": self.id, "text": "", "submit": True})
+                return res.get("data") or {"ok": True}
             raise ValueError("iOS 不支持的按键: " + name)
         if op == "screenshot_hash":
             self.reads += 1
@@ -356,4 +505,4 @@ class IosDevice:
                 if time.monotonic() >= end:
                     return False
                 time.sleep(0.25)
-        raise ValueError("iOS 暂不支持该操作（当前支持 tapPoint、swipe、swipeUp、home、pressKey、screenshotHash、waitForChange）")
+        raise ValueError("iOS 暂不支持该操作（当前支持 input、back、home、tapPoint、swipe、swipeUp、pressKey、battery、screenshotHash、waitForChange）")

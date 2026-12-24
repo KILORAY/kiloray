@@ -1,7 +1,7 @@
 <template>
   <div class="studio">
     <div class="desk" :class="{ wide: !showPreview, expanded: guided && expanded }">
-      <FlowBuilder v-if="guided" ref="builder" :focused="expanded" :preview="preview" :devices="androidDevices"
+      <FlowBuilder v-if="guided" ref="builder" :focused="expanded" :preview="preview" :devices="available"
         :sample="sample" :busy="busy" :submitting="busy" :host="d => owner(d)?.name || d.host_ip"
         @expand="expanded = !expanded" @preview="preview = !preview" @apps="openPicker"
         @history="panel = 'history'" @run="run($event.trial, $event)" />
@@ -105,7 +105,7 @@
                 <p>{{ $t('单机试跑会操作真实云机，有选区时只运行选区。用 return 返回非空值。⌘ Enter 打开批量运行。') }}</p>
                 <p>{{ $t('用 step("名称", async () => { … }) 保存步骤结果，名称要唯一。用 check(条件, "原因") 检查结果。') }}</p>
                 <p>{{ $t('readPage() 读取一次页面。用 page.has("文字")、page.first("文字", "备选") 或 page.findAll({ resource_id: "…" }) 匹配。页面变化后重新读取。') }}</p>
-                <p>{{ $t('Android 支持 openApp、waitFor、tap、readPage、input、back、battery；Android 与 iOS 通用 tapPoint、swipe、swipeUp、home、pressKey、screenshotHash、waitForChange、sleep 和 log。等待单位为毫秒。') }}</p>
+                <p>{{ $t('Android 与 iOS 均支持 openApp、waitFor、tap、readPage、input、back、home、battery、tapPoint、swipe、swipeUp、pressKey、screenshotHash、waitForChange、sleep 和 log。等待单位为毫秒。') }}</p>
                 <p>{{ $t('每次最长 10 分钟，最多 1000 次调用。暂停或停止会等当前操作返回。未确认的写操作需人工核对。') }}</p>
               </details>
             </template>
@@ -272,8 +272,7 @@ const host = computed(() => hosts.value.find((h) => h.id === hostId.value))
 const owner = (d: DeviceItem) =>
   hosts.value.find((h) => h.ip === d.host_ip && h.port === (d.host_port || 18182))
 const available = computed(() => store.devices.filter(d => owner(d) && d.state === 'running'))
-const androidDevices = computed(() => available.value.filter(d => d.os_type !== 'ios' && !d.db_id.startsWith('IOS')))
-const previewDevices = computed(() => props.guided ? androidDevices.value : available.value)
+const previewDevices = computed(() => available.value)
 const filtered = computed(() => available.value.filter(d => !group.value || (store.deviceGroups[devKey(d)] || 'default') === group.value))
 const targets = computed(() => filtered.value.filter(d => selected.value.includes(devKey(d))))
 const sample = computed(() => previewDevices.value.find(d => devKey(d) === sampleKey.value))

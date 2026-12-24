@@ -10,11 +10,12 @@ export const router = createRouter({
       redirect: '/cloud',
       children: [
         { path: '/cloud', name: 'Cloud', component: () => import('@/views/CloudPhoneView.vue') },
-        { path: '/ios', name: 'Ios', component: () => import('@/views/IosView.vue') },
+        { path: '/ios', redirect: to => ({ path: '/cloud', query: { ...to.query, os: 'ios' } }) },
         { path: '/host', name: 'Host', component: () => import('@/views/HostView.vue') },
         { path: '/image', name: 'Image', component: () => import('@/views/ImageView.vue') },
         { path: '/adi', name: 'Adi', component: () => import('@/views/AdiView.vue') },
         { path: '/proxy', name: 'Proxy', component: () => import('@/views/ProxyView.vue') },
+        { path: '/resources', name: 'Resources', component: () => import('@/views/ResourcePoolView.vue') },
         { path: '/backups', name: 'Backups', component: () => import('@/views/BackupView.vue') },
         { path: '/ai-agent', redirect: '/cloud' },
         { path: '/automation', name: 'Automation', component: () => import('@/views/AutomationView.vue') },

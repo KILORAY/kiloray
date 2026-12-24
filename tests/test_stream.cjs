@@ -391,3 +391,24 @@ test('cancelling a delayed stream start skips ADB, preserving other relays', asy
   await assert.rejects(ready, {name:'AbortError'})
   assert.deepEqual(calls, [[true,true]])
 })
+
+test('touch-only subscriber starts controlOnly session without video/audio and upgrades when video joins', async () => {
+  const sessions = []
+  const status = {}
+  const relay = demandRelay({ status, save() {}, launch(s) { sessions.push(s) }, idleMs: 20, joinMs: 5 })
+  const input = client()
+  relay.subscribe('touch', input)
+  await sleep(20)
+  assert.equal(sessions.length, 1)
+  assert.equal(sessions[0].controlOnly, true)
+  assert.equal(status.main_active, false)
+  assert.equal(status.control_active, true)
+  const viewer = client()
+  relay.subscribe('video', viewer, 720)
+  await sleep(5)
+  assert.equal(sessions.length, 2)
+  assert.equal(sessions[1].controlOnly, false)
+  assert.equal(sessions[1].maxSize, 720)
+  assert.equal(status.main_active, true)
+  assert.equal(input.code, undefined)
+})

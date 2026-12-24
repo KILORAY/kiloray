@@ -154,18 +154,25 @@ class Automation:
                 raise AndroidError(str(exc), 400) from None
         if op in ("inspect", "apps"):
             i = data.get("device")
-            row = self.api.target(i)
+            if isinstance(i, str) and i.startswith("IOS"):
+                res = self.api.call("/ios_api/v1/list?id=" + i + "&probe=0")
+                rows = (res.get("data") or {}).get("list") if res.get("code") == 200 else []
+                row = rows[0] if rows else None
+                if not row or row.get("state") != "running":
+                    raise AndroidError("iOS 云机未运行或不存在", 404)
+            else:
+                row = self.api.target(i)
             lock = self.device_lock(i)
             if not lock.acquire(blocking=False):
                 raise AndroidError("云机正在执行任务")
             try:
                 if self.occupied(i):
                     raise AndroidError("云机正在执行任务")
-                device = Device(self.api, i, row["created"], lambda: None)
+                device = IosDevice(self.api, i, row["created"], lambda: None) if i.startswith("IOS") else Device(self.api, i, row["created"], lambda: None)
                 try:
                     if op == "apps":
                         return {"apps": device.apps(icons=True)}
-                    return {"nodes": device.page(), "width": row["width"], "height": row["height"]}
+                    return {"nodes": device.page(), "width": row.get("width", 780), "height": row.get("height", 1688)}
                 finally:
                     device.close()
             finally:

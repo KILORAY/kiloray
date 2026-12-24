@@ -23,7 +23,7 @@
   <a href="https://o0o0o0o0o0o0.xyz/images">镜像市场</a>
 </p>
 
-**[KILORAY 1.0.3](https://github.com/KILORAY/kiloray/releases/tag/v1.0.3)**　运行中的 Android 云机可以批量调整 CPU 和内存，新增四种运行策略、应用流式安装和投屏断线重连。
+**[KILORAY 1.0.3](https://github.com/KILORAY/kiloray/releases/tag/v1.0.3)**　运行中的 Android 云机支持批量热调整 CPU/内存、多机群控与任务中心；新增 **Rust 数据面组件**（公网 HTTPS 网关与 iOS 投屏中继，显著降低宿主机内存占用并支持弱网自适应降级）、**iOS 零 OCR 原生 UIKit 控件树**、**Android 8.1–16 设备环境一致性体检**、**多主机托管工作流与资源池分组**。
 
 [本次更新与下一步计划](https://github.com/KILORAY/kiloray/blob/main/docs/CHANGELOG.md) · [快速部署](#快速部署)
 
@@ -42,7 +42,16 @@
 | --- | --- | --- |
 | 主机 | x86_64 或 ARM64 Linux，Docker 与 Binder，部分镜像需要 ashmem | 支持 LSE 的 ARM64 Linux，内核 5.13 或更新，另需兼容的容器镜像和固件 |
 | 设备 | ReDroid、定制镜像、克隆、备份、投屏和输入控制 | iDroid 容器、投屏、关机快照和克隆。快照不含运行内存，H.264 推流需要带 libx264 的 FFmpeg |
-| 自动化 | 可视化节点、控件拾取、JavaScript 和签名插件 | 兼容脚本和插件可使用坐标点击、滑动、部分系统键及画面变化检测。暂不支持控件树和可视化流程 |
+| 自动化 | 可视化节点、控件拾取、JavaScript、多主机工作流和签名插件 | 支持零 OCR 原生 UIKit 控件树（预编译 `arm64 + arm64e` 动态库，开箱即用零编译）、坐标拾取兜底、滑动及画面变化检测 |
+
+### 核心架构升级
+
+- **Rust 高性能数据面（`server-rust/`）**：
+  - `kiloray-gateway`：原生 Rust 公网 HTTPS / WebSocket 网关与局域网 UDP 发现，ARM64 实测常驻内存从 Node.js `42.3 MB PSS` 降至 **`6.5 MB PSS`**（-84.7%）。
+  - `kiloray-relay`：零拷贝 GOP 广播 iOS 视频中继，单机内存从 `127.0 MB PSS` 降至 **`9.1 MB PSS`**（-92.8%）；内置弱网三档自适应降级（Normal → Weak 12fps/420k → UltraWeak 8fps/220k）与 RKMPP / VAAPI / NVENC 硬件编码自动探测，保留一键回退 Node.js 开关。
+- **iOS 原生零 OCR 控件树（`server/ios-uitree/`）**：预编译 Universal Fat（`arm64 + arm64e`）动态库随发行包内置分发，Linux 宿主机一行命令部署即可使用，无需 macOS / Xcode 编译环境。
+- **Android 8.1–16 设备环境一致性与体检**：支持全版本机型模板分区指纹对齐、安全补丁/VBMeta 属性一致性、运行时环境加固与桌面端可视化体检面板。
+- **多主机托管工作流与资源池**：支持自定义分组的本地加密资源池、多宿主机独立并发槽位调度、单文件 `.kiloray-flow.json` 模板导入导出、并发提交保护与失败自动隔离恢复。
 
 首次安装默认准备 Android 16。x86_64 主机可尝试 Android 16 的 ARM64 应用转译，兼容性取决于应用及镜像。该转译功能不提供 iOS 运行环境。请先核对 [iOS 主机条件](https://github.com/KILORAY/kiloray/blob/main/deploy/linux/README.md#ios-实验性容器)。
 
@@ -158,8 +167,7 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 ```sh
 npm ci --ignore-scripts
 npm --prefix desktop ci
-npm --prefix desktop run build
-npm --prefix desktop start
+npm run dev
 ```
 
 在 macOS 上执行 `npm --prefix desktop run package:mac` 生成 `desktop/artifacts/KILORAY.app`。Linux 安装包单独运行 `python3 -B deploy/linux/package.py` 构建，输出在 `desktop/artifacts/linux/`。客户端配对窗口通过 GitHub Releases 下载 Linux 安装包。原生组件重编还需相应的 Android 工具链，常规构建使用随包提供的组件。

@@ -52,7 +52,7 @@ async function main(){
     throw Error('Missing '+selector)
   }
   await waitFor('.modebar button')
-  await evaluate('Array.from(document.querySelectorAll(".modebar button")).find(b=>b.textContent==="工作流").click()')
+  await evaluate('document.querySelector(".modebar [data-mode=flow]").click()')
   await waitFor('#flow-options')
   await evaluate('document.fonts.ready.then(()=>true)')
   await click('流程选项')
@@ -117,6 +117,13 @@ async function main(){
   await click('退出全屏编辑')
   await click('选择云机')
   await waitFor('.flow-targets .target input')
+  // Both platforms now appear in this picker. Limit select-all to the two matching fixtures.
+  assert.equal(await evaluate('document.querySelectorAll(".flow-targets .target input").length'),3)
+  await evaluate(`(()=>{
+    const search=document.querySelector('.flow-targets input[type=search]')
+    search.value='测试云机'
+    search.dispatchEvent(new Event('input',{bubbles:true}))
+  })()`)
   assert.equal(await evaluate('document.querySelectorAll(".flow-targets .target input").length'),2)
   await evaluate('document.querySelector(".flow-targets .bar button").click()')
   await evaluate('document.querySelector(".flow-targets .primary").click()')
@@ -130,9 +137,9 @@ async function main(){
   assert.match(runs[0].source,/await battery/)
   assert.match(runs[0].source,/has\("设置"\)/)
   assert.deepEqual(runs[0].params,{})
-  await evaluate('document.querySelectorAll(".modebar button")[1].click()')
+  await evaluate('document.querySelector(".modebar [data-mode=script]").click()')
   await waitFor('.studio .cm-content')
-  await evaluate('document.querySelector(".modebar button").click()')
+  await evaluate('document.querySelector(".modebar [data-mode=flow]").click()')
   await waitFor('[data-kind=branch]')
   assert.ok(await evaluate('document.querySelector(".flow-bar .chips").textContent.includes("2 台")'))
   assert.deepEqual(errors,[])

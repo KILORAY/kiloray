@@ -45,6 +45,10 @@
             <span>{{ $t('核验预装 GMS') }}<small v-if="requireGms">{{ $t('Play 服务、服务框架与商店 · 系统 APK') }}</small></span>
             <input v-model="requireGms" :aria-label="$t('核验预装 GMS')" type="checkbox" role="switch" />
           </label>
+          <label class="mode gms-mode">
+            <span>{{ $t('内置 Play Integrity 认证层') }}<small>{{ $t('Android 8.1–16 全版本通用 · 自动集成 Keybox / PIF / TrickyStore') }}</small></span>
+            <input v-model="includeAttestation" :aria-label="$t('内置 Play Integrity 认证层')" type="checkbox" role="switch" />
+          </label>
           <div class="row">
             <div class="field">
               <label for="recipe-android">{{ $t('Android 版本') }}</label>
@@ -230,6 +234,7 @@ const android = ref(16)
 const architecture = ref<ImageRecipe['architecture']>('arm64')
 const requireGms = ref(false)
 const includeGms = ref(false)
+const includeAttestation = ref(false)
 const verifyGms = computed(() => includeGms.value || requireGms.value)
 const canIncludeGms = computed(() => {
   const p = profile.value
@@ -375,6 +380,7 @@ async function openKit(mode?: 'json') {
     selected.value = match?.key || 'custom'
     includeGms.value = false
     requireGms.value = recipe.require_gms === true
+    includeAttestation.value = recipe.include_attestation === true
     customBase.value = recipe.base
     android.value = recipe.android
     architecture.value = recipe.architecture
@@ -441,6 +447,7 @@ function recipe(): ImageRecipe {
     base: base.value, tag: tag.value, architecture: architecture.value, android: android.value,
     ...(verifyGms.value && { require_gms: true }),
     ...(includeGms.value && { include_gms: true }),
+    ...(includeAttestation.value && { include_attestation: true }),
     apps: apps.value.map(file => file.id),
     overlays: overlays.value.map(({ file, target, executable }) => ({ id: file.id, target, executable })),
     ...(wallpaper.value && { wallpaper: wallpaper.value.id }),

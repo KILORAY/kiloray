@@ -32,3 +32,16 @@ test('native menu distinguishes a secondary click on offline and running cards',
   }})}
   assert.equal(await popupPhoneMenu(menu,{},true),'compact')
 })
+test('iOS native menus only offer supported window and device actions', async () => {
+  const nodes = [{ id: 'test', name: 'Test' }]
+  const ids = items => items.flatMap(item => item.submenu ? ids(item.submenu) : item.id ? [item.id] : [])
+  assert.deepEqual(ids(phoneMenu(false, nodes, 1, undefined, 'ios')), ['run', 'detail'])
+  const menu = { buildFromTemplate(items) {
+    assert.deepEqual(ids(items), ['open', 'compact', 'regular', 'fit', 'detail', 'reboot', 'stop'])
+    return { popup: () => items[0].click() }
+  } }
+  assert.equal(await popupPhoneMenu(menu, {}, true, nodes, 1, undefined, 'ios'), 'open')
+  const android = ids(phoneMenu(true, nodes, 1, undefined, 'android'))
+  assert.deepEqual(android, ids(phoneMenu(true, nodes)))
+  for (const action of ['apps', 'automation', 'rename', 'proxy:test']) assert.ok(android.includes(action))
+})

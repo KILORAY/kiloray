@@ -580,6 +580,28 @@ class TwoTierSwapAndKsmPackagingTests(unittest.TestCase):
             with patch.object(inst.shutil, 'which', return_value=None):
                 self.assertFalse(inst.install_ksm_init(rel, target=Path(tmp) / 'kiloray-ksm-init'))
 
+    def test_engine_ensure_guest_adb_auth_injects_pubkey_via_env(self):
+        import engine as eng_mod
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            adb_dir = state / 'adb' / '.android'
+            adb_dir.mkdir(parents=True)
+            (adb_dir / 'adbkey.pub').write_text('QAAAAFakeKeyForTest root@rk3588\n', encoding='utf-8')
+            calls = []
+
+            class FakeDocker:
+                def run(self, args, timeout=25):
+                    calls.append(args)
+                    return ''
+
+            eng = eng_mod.Platform.__new__(eng_mod.Platform)
+            eng.stream_dir = state / 'streams'
+            eng.docker = FakeDocker()
+            self.assertTrue(eng._ensure_guest_adb_auth('kiloray-TEST123'))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0][:3], ['exec', '-e', 'KILORAY_ADB_PUB=QAAAAFakeKeyForTest root@rk3588'])
+            self.assertEqual(calls[0][3], 'kiloray-TEST123')
+
 
 if __name__ == '__main__':
     unittest.main()

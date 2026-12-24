@@ -1,5 +1,8 @@
 <template>
   <div class="cloud-layout" :class="{ 'filters-hidden': !filtersOpen }">
+    <Teleport defer to="#cloud-systems">
+      <WorkspaceTabs class="system-tabs" :label="$t('操作系统')" :items="systems" :model-value="platform" @update:model-value="selectPlatform" />
+    </Teleport>
     <div class="workspace-body">
     <!-- Hosts & groups -->
     <aside id="device-filters" class="tree-pane" :aria-label="$t('云机筛选')">
@@ -13,7 +16,7 @@
         </div>
         <button class="tree-item" :aria-pressed="store.selectedHostId === 'all'" :class="{ active: store.selectedHostId === 'all' }" @click="store.selectedHostId = 'all'">
           <span>{{ $t('全部主机') }}</span>
-          <span class="tree-count">{{ store.devices.length }}</span>
+          <span class="tree-count">{{ platformCount }}</span>
         </button>
         <div v-for="h in store.hosts" :key="h.id" class="group-row">
           <button class="tree-item host-filter" :aria-pressed="store.selectedHostId === h.id" :class="{ active: store.selectedHostId === h.id }" @click="store.selectedHostId = h.id">
@@ -74,13 +77,13 @@
             <button v-if="manualWidth" class="ghost sm" :aria-label="$t('自动适配')" @click="resetWidth"><Scan :size="15" /></button>
           </div>
           <div v-if="viewMode === 'grid'" class="view-switch cadence" role="group" :aria-label="$t('预览频率')">
-            <select v-if="!live" v-model.number="interval" :aria-label="$t('快照间隔')">
+            <select v-if="isIos || !live" v-model.number="interval" :aria-label="$t('快照间隔')">
               <option v-for="s in intervals" :key="s" :value="s">{{ $t('{n} 秒', { n: s }) }}</option>
             </select>
             <button v-else class="sm wall-limit" :aria-label="$t('自动分配实时预览')" :aria-pressed="!allLive"
               :title="allLive ? $t('全部可见安卓云机实时预览，点击恢复自动分配') : $t('自动预览最多 4 台，悬停或键盘聚焦优先。打开投屏时优先保障操作流畅。点击改为全部')"
               @click="toggleLimit">{{ allLive ? $t('全部') : $t('自动') }}</button>
-            <button class="sm" :class="{ selected: live }" :aria-label="$t('实时预览')" :aria-pressed="live" @click="live = !live; paused = false">
+            <button v-if="!isIos" class="sm" :class="{ selected: live }" :aria-label="$t('实时预览')" :aria-pressed="live" @click="live = !live; paused = false">
               <MonitorPlay :size="15" />
             </button>
             <button class="sm" :class="{ selected: paused }" :aria-label="paused ? $t('恢复预览') : $t('暂停预览')" @click="paused = !paused">
@@ -104,6 +107,7 @@
               <button class="ghost sm" v-if="single && single.os_type !== 'ios'" :aria-label="$t('改名')" @click="openAction('rename', selectedDevices)"><Pencil :size="15" />{{ $t('改名') }}</button>
               <button class="ghost sm" v-if="single" :aria-label="$t('克隆')" @click="handleClone(single)"><Copy :size="15" />{{ $t('克隆') }}</button>
               <button class="ghost sm" v-if="single && single.os_type === 'ios'" :aria-label="$t('快照与恢复')" @click="openIosSnapshots(single)">{{ $t('快照') }}</button>
+              <button class="ghost sm" v-if="single && !isIos" :aria-label="$t('真机认证与体检')" @click="authDevice = single"><ShieldCheck :size="15" />{{ $t('真机认证') }}</button>
               <button class="ghost sm" v-if="single" :aria-label="$t('查看详情')" @click="openAction('detail', selectedDevices)"><Info :size="15" /></button>
               <template v-if="selectedRunning.length >= 2">
                 <select v-model="primaryKey" :aria-label="$t('群控主机')">
@@ -119,7 +123,7 @@
                 <option value="">{{ $t('移动分组') }}</option>
                 <option v-for="g in store.groups" :key="g.id" :value="g.id">{{ groupName(g) }}</option>
               </select>
-              <button v-for="item in configActions" :key="item.mode" class="ghost sm" @click="openAction(item.mode, selectedDevices)">{{ $t(item.label) }}</button>
+              <button v-for="item in (isIos ? [] : configActions)" :key="item.mode" class="ghost sm" @click="openAction(item.mode, selectedDevices)">{{ $t(item.label) }}</button>
             </template>
             <template v-else>
               <button v-if="single" class="ghost sm" :aria-label="$t('应用管理')" :disabled="single.state !== 'running'" @click="applications = single"><AppWindow :size="15" />{{ $t('应用') }}</button>
@@ -135,13 +139,12 @@
         </template>
       </div>
 
-      <div v-if="viewMode === 'grid'" class="grid-scroll">
+      <div v-if="viewMode === 'grid'" :key="platform" class="grid-scroll">
         <div ref="wallGrid" class="phone-grid" :class="{ selecting: selectedDevices.length, dense: cardWidth <= 120 }" :style="{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${cardWidth}px, 100%), ${cardWidth}px))` }">
           <div v-for="d in visibleDevices" :key="devKey(d)" class="phone-card" @contextmenu.prevent.stop="showDeviceMenu(d)" :class="{ checked: selectedKeys.has(devKey(d)) }">
             <label class="card-top" :title="d.name || d.db_id">
               <input type="checkbox" :checked="selectedKeys.has(devKey(d))" @change="toggleKey(devKey(d))" :aria-label="$t('选择 {name}', { name: d.name || d.db_id })" />
               <span class="device-name"><span class="ellipsis">{{ labels[devKey(d)].start }}</span><span class="name-tail">{{ labels[devKey(d)].end }}</span></span>
-              <span class="badge" style="font-size:10px;padding:1px 5px">{{ d.os_type === 'ios' ? 'iOS' : 'Android' }}</span>
               <span class="dot" :class="{ off: d.state !== 'running' }" role="img" :aria-label="stateLabel(d.state)"></span>
             </label>
             <button class="preview" @pointerenter="prioritize(devKey(d))" @pointerleave="prioritize('')" @focus="prioritize(devKey(d), true)" :class="{ asleep: d.state !== 'running' }" :style="{ aspectRatio: `${Number(d.width) || 480} / ${Number(d.height) || 854}` }"
@@ -149,10 +152,7 @@
               @click="(d.state === 'running' || d.state === 'paused') ? openPhone(d) : singleLifecycle('run', d)">
               <DevicePreview v-if="d.state === 'running'" :device="d" :live="live" :allowed="streams.has(devKey(d))" :paused="paused"
                 :interval="focusedPhone && !allLive ? Math.max(interval, 15) : interval" @visibility="report" />
-              <span v-else class="preview-off-wrap">
-                <span class="preview-off"><Play :size="20" /></span>
-                <span class="preview-off-text">{{ $t(d.state === 'paused' ? '点击唤醒投屏' : '点击开机') }}</span>
-              </span>
+              <span v-else-if="!busyKeys.has(devKey(d))" class="preview-off"><Play :size="20" /></span>
               <span v-if="busyKeys.has(devKey(d))" class="preview-working"><LoaderCircle class="working" :size="20" /></span>
               <span v-else-if="d.state === 'running'" class="preview-overlay"><Maximize2 :size="20" /></span>
             </button>
@@ -161,7 +161,7 @@
         <div v-if="!visibleDevices.length" class="empty" role="status">
           <div class="empty-icon"><Smartphone :size="30" /></div>
           <h2>{{ emptyTitle }}</h2>
-          <button v-if="!store.loadingDevices && store.devices.length" @click="clearFilters">{{ $t('清除筛选') }}</button>
+          <button v-if="!store.loadingDevices && platformCount" @click="clearFilters">{{ $t('清除筛选') }}</button>
           <button v-else-if="!store.loadingDevices && onlineHosts" class="primary" @click="createOpen = true"><Plus :size="14" />{{ $t('新建云机') }}</button>
           <button v-else-if="!store.hosts.length" @click="workspaceDialog = { host: true }">{{ $t('添加主机') }}</button>
           <button v-else-if="!store.loadingDevices" @click="store.refreshAllHosts()"><RefreshCw :size="14" />{{ $t('重连') }}</button>
@@ -169,7 +169,7 @@
       </div>
 
       <!-- List View -->
-      <div v-else class="grid-scroll">
+      <div v-else :key="platform + '-list'" class="grid-scroll">
         <table class="table">
           <thead>
             <tr>
@@ -177,7 +177,7 @@
               <th>{{ $t('名称 / ID') }}</th>
               <th>{{ $t('状态') }}</th>
               <th>{{ $t('机型 / 系统') }}</th>
-              <th>{{ $t('主机 / ADB') }}</th>
+              <th>{{ $t(isIos ? '主机地址' : '主机 / ADB') }}</th>
               <th>{{ $t('操作') }}</th>
             </tr>
           </thead>
@@ -190,7 +190,7 @@
               </td>
               <td><span class="badge" :class="d.state === 'running' ? 'ok' : ''">{{ stateLabel(d.state) }}</span></td>
               <td>{{ d.model || $t('虚拟机型') }} · {{ d.os_type === 'ios' ? 'iOS' : 'Android ' + (d.aosp_version || '—') }}</td>
-              <td class="mono">{{ isRemoteHost(d.host_ip) ? deviceAddress(d) : d.host_ip + ':' + d.adb_port }}</td>
+              <td class="mono">{{ isIos || isRemoteHost(d.host_ip) ? deviceAddress(d) : d.host_ip + ':' + d.adb_port }}</td>
               <td>
                 <div style="display:flex;gap:6px;align-items:center">
                   <button class="sm ghost" :disabled="busyKeys.has(devKey(d))" :aria-label="$t(d.state === 'running' ? '打开投屏 {name}' : d.state === 'paused' ? '唤醒并打开投屏 {name}' : '开机 {name}', { name: d.name || d.db_id })" @click="(d.state === 'running' || d.state === 'paused') ? openPhone(d) : singleLifecycle('run', d)">
@@ -213,8 +213,10 @@
     <RemoveHostDialog v-if="removing" :host="removing" @close="removing = null" />
     <WorkspaceDialog v-if="workspaceDialog" v-bind="workspaceDialog" @close="workspaceDialog = null" />
     <ClientAppsDialog v-if="applications" :key="devKey(applications)" :device="applications" @close="applications = undefined" />
-    <CreateCloudModal v-if="createOpen" @close="createOpen = false" @created="store.refreshAllHosts()" />
+    <CreateCloudModal v-if="createOpen" :initial-os="platform" :initial-host-id="store.selectedHostId === 'all' ? undefined : store.selectedHostId"
+      @close="createOpen = false" @created="onCreated" />
     <DeviceActionModal v-if="actionModal" :mode="actionModal.mode" :targets="actionModal.targets" @close="actionModal = null" @done="store.refreshAllHosts()" />
+    <AuthenticityModal v-if="authDevice" :device="authDevice" :host-ip="authDevice.host_ip" :host-port="authDevice.host_port" @close="authDevice = null" />
     <IosViewerModal v-if="iosViewer" :device="iosViewer" @close="iosViewer = null" />
     <div v-if="iosSnapDevice" class="modal-backdrop" @click.self="iosSnapDevice = null">
       <div class="modal" style="width:min(540px,92vw)">
@@ -253,13 +255,14 @@
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import WorkspaceTabs from '@/components/WorkspaceTabs.vue'
 import { deviceAddress, hostConnection, isRemoteHost } from '@/hostIdentity'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   X, ListFilter, RefreshCw, Radar, Plus, FolderPlus, Folder, Trash2, Search, LayoutGrid, List,
   Play, Pause, Square, RotateCw, Upload, Terminal, Smartphone, MonitorPlay,
-  Pencil, Copy, Info, Maximize2, LoaderCircle, Radio, Scan, AppWindow
+  Pencil, Copy, Info, Maximize2, LoaderCircle, Radio, Scan, AppWindow, ShieldCheck
 } from 'lucide-vue-next'
 import { useAppStore } from '@/stores/appStore'
 import { apiRequest, downloadBackup } from '@/api/client'
@@ -273,17 +276,44 @@ import ClientAppsDialog from '@/components/ClientAppsDialog.vue'
 import { devKey } from '@/deviceKey'
 import CreateCloudModal from '@/components/CreateCloudModal.vue'
 import DeviceActionModal, { type ActionMode } from '@/components/DeviceActionModal.vue'
+import AuthenticityModal from '@/components/AuthenticityModal.vue'
 import IosViewerModal from '@/components/IosViewerModal.vue'
 
 const store = useAppStore()
+const authDevice = ref<DeviceItem | null>(null)
 const removing = ref<HostRecord | null>(null)
+type Platform = 'android' | 'ios'
+const route = useRoute()
+const router = useRouter()
+const platform = computed<Platform>(() => route.query.os === 'ios' || route.query.os === 'android'
+  ? route.query.os : localStorage.getItem('wall.platform') === 'ios' ? 'ios' : 'android')
+const isIos = computed(() => platform.value === 'ios')
+const platformCount = computed(() => store.devices.filter(d => (d.os_type === 'ios') === isIos.value).length)
+const iosCount = computed(() => store.filteredDevices.filter(d => d.os_type === 'ios').length)
+const androidCount = computed(() => store.filteredDevices.length - iosCount.value)
+const systems = computed(() => [
+  { value: 'android', label: 'Android', count: androidCount.value },
+  { value: 'ios', label: 'iOS', count: iosCount.value }
+] as const)
+function selectPlatform(os: Platform) {
+  if (os !== platform.value) router.replace({ path: '/cloud', query: { ...route.query, os } })
+}
+function onCreated(os: Platform) {
+  selectPlatform(os)
+  store.refreshAllHosts()
+}
 const keyword = ref('')
 const stateFilter = ref('all')
-const viewMode = ref<'grid' | 'list'>(localStorage.getItem('wall.view') === 'list' ? 'list' : 'grid')
-watch(viewMode, value => localStorage.setItem('wall.view', value))
+// Keep existing Android layout preferences and remember a separate layout for taller iOS screens.
+const wallKey = (key: string) => (isIos.value ? 'wall.ios.' : 'wall.') + key
 const minCard = 80
-const savedWidth = Number(localStorage.getItem('wall.cardWidth'))
-const manualWidth = ref(savedWidth >= minCard && savedWidth <= 360 ? savedWidth : 0)
+function savedWidth() {
+  const width = Number(localStorage.getItem(wallKey('cardWidth')))
+  return width >= minCard && width <= 360 ? width : 0
+}
+const manualWidth = ref(savedWidth())
+const viewMode = ref<'grid' | 'list'>('grid')
+watch(viewMode, value => localStorage.setItem(wallKey('view'), value))
 const wallGrid = ref<HTMLDivElement>()
 const wallWidth = ref(0)
 watch(wallGrid, (el, _, cleanup) => {
@@ -300,7 +330,7 @@ watch(wallGrid, (el, _, cleanup) => {
 })
 function resetWidth() {
   manualWidth.value = 0
-  localStorage.removeItem('wall.cardWidth')
+  localStorage.removeItem(wallKey('cardWidth'))
 }
 const { report, prioritize, streams, allLive, toggleLimit, focusedPhone } = useWallPreview()
 const live = ref(localStorage.getItem('wall.preview') === 'live')
@@ -321,8 +351,8 @@ const scopeLabel = computed(() => {
   return [host, group && groupName(group)].filter(Boolean).join(' · ') || t('全部主机')
 })
 const views = [{ id: 'grid', icon: LayoutGrid, label: '网格视图' }, { id: 'list', icon: List, label: '列表视图' }] as const
-const actionTabs = ['设备', '配置', '工具']
-const actionTab = ref(actionTabs[0])
+const actionTabs = computed(() => isIos.value ? ['设备', '配置'] : ['设备', '配置', '工具'])
+const actionTab = ref('设备')
 const configActions = [
   { mode: 'resources', label: '资源与策略' }, { mode: 'proxy', label: '代理' }, { mode: 'gps', label: '定位' },
   { mode: 'locale', label: '语言与时区' }, { mode: 'prop', label: '属性' }
@@ -330,9 +360,20 @@ const configActions = [
 const actionModal = ref<{ mode: ActionMode; targets: DeviceItem[] } | null>(null)
 const applications = ref<DeviceItem>()
 const selectedKeys = reactive(new Set<string>())
+watch(platform, os => {
+  localStorage.setItem('wall.platform', os)
+  selectedKeys.clear()
+  primaryKey.value = ''
+  actionTab.value = '设备'
+  keyword.value = ''
+  stateFilter.value = 'all'
+  manualWidth.value = savedWidth()
+  viewMode.value = localStorage.getItem(wallKey('view')) === 'list' ? 'list' : 'grid'
+}, { immediate: true })
 const visibleDevices = computed(() => {
   const q = keyword.value.trim().toLowerCase()
   return store.filteredDevices.filter((d) => {
+    if ((d.os_type === 'ios') !== isIos.value) return false
     if (stateFilter.value === 'running' && d.state !== 'running') return false
     if (stateFilter.value === 'stopped' && d.state === 'running') return false
     if (!q) return true
@@ -350,7 +391,7 @@ const cardWidth = computed({
   },
   set(value: number) {
     manualWidth.value = value
-    localStorage.setItem('wall.cardWidth', String(value))
+    localStorage.setItem(wallKey('cardWidth'), String(value))
   }
 })
 
@@ -372,13 +413,13 @@ const labels = computed(() => {
 const selectedDevices = computed(() => visibleDevices.value.filter((d) => selectedKeys.has(devKey(d))))
 const single = computed(() => selectedDevices.value.length === 1 ? selectedDevices.value[0] : undefined)
 watch(selectedDevices, list => {
-  if (!list.length) actionTab.value = actionTabs[0]
+  if (!list.length) actionTab.value = '设备'
   if (!list.some(d => devKey(d) === primaryKey.value && d.state === 'running')) primaryKey.value = ''
 })
 const selectedRunning = computed(() => selectedDevices.value.filter((d) => d.state === 'running'))
 
 const onlineHosts = computed(() => store.hosts.filter(h => store.health[h.id]?.online).length)
-const emptyTitle = computed(() => t(store.loadingDevices ? '正在连接工作空间…' : !store.hosts.length ? '暂无主机' : store.devices.length ? '没有匹配的云机' : onlineHosts.value ? '暂无云机' : '主机离线'))
+const emptyTitle = computed(() => t(store.loadingDevices ? '正在连接工作空间…' : !store.hosts.length ? '暂无主机' : platformCount.value ? '没有匹配的云机' : onlineHosts.value ? '暂无云机' : '主机离线'))
 const states: Record<string, string> = { running: '运行中', stopped: '已关机', exited: '已关机', created: '待启动', paused: '已冻结' }
 function stateLabel(state: string) { return states[state] ? t(states[state]) : state }
 function clearScope() { store.selectedHostId = 'all'; store.selectedGroupId = 'all' }
@@ -395,15 +436,14 @@ function toggleSelectAll() {
   if (allSelected.value) selectedKeys.clear()
   else visibleDevices.value.forEach((d) => selectedKeys.add(devKey(d)))
 }
-const router = useRouter()
 async function showDeviceMenu(device: DeviceItem) {
   if (busyKeys.has(devKey(device))) return
   try {
     const proxyTargets = device.os_type === 'ios' ? [] :
       (selectedKeys.has(devKey(device)) ? selectedRunning.value : [device])
         .filter(item => item.os_type !== 'ios' && item.state === 'running')
-    const action = await window.kilorayDesktop?.phoneMenu(device.state === 'running', proxyTargets.length)
-    if (!action) return
+    const action = await window.kilorayDesktop?.phoneMenu(device.state === 'running', proxyTargets.length, device.os_type)
+    if (!action || (device.os_type === 'ios') !== isIos.value) return
     const d = store.devices.find(item => devKey(item) === devKey(device) && item.created === device.created)
     if (!d || d.state !== device.state || busyKeys.has(devKey(d))) {
       store.notify(t('云机状态已变化，请重新选择'), 'err')
@@ -491,7 +531,7 @@ async function openPhone(d: DeviceItem, preset?: 'compact' | 'regular' | 'fit') 
       throw Error()
     }
     await window.kilorayDesktop.openPhoneWindow({
-      hostIp: target.host_ip, port: target.host_port || 18182, dbId: target.db_id, name: target.name || target.db_id,
+      osType: target.os_type, hostIp: target.host_ip, port: target.host_port || 18182, dbId: target.db_id, name: target.name || target.db_id,
       width: Number(target.width) || 480, height: Number(target.height) || 854, preset
     })
   } catch { store.notify(t('独立窗口打开失败，请重试或重新打开客户端'), 'err') }
@@ -645,16 +685,30 @@ async function launchGroupSync() {
   const master = list.find(d => devKey(d) === primaryKey.value)
   if (!master || !window.kilorayDesktop) return
   const slaves = list.filter(d => d !== master)
-  for (const s of slaves) {
+  // Lightweight group control: Android followers use direct control-only touch channels
+  // without spawning N-1 heavy video windows; iOS followers still use window IPC sync.
+  const iosSlaves = slaves.filter(d => d.os_type === 'ios')
+  const androidSlaves = slaves.filter(d => d.os_type !== 'ios')
+  for (const s of iosSlaves) {
     await window.kilorayDesktop?.openPhoneWindow({
-      hostIp: s.host_ip, port: s.host_port || 18182, dbId: s.db_id, name: s.name || s.db_id,
+      osType: s.os_type, hostIp: s.host_ip, port: s.host_port || 18182, dbId: s.db_id, name: s.name || s.db_id,
       width: Number(s.width) || 480, height: Number(s.height) || 854, syncTargets: []
     })
   }
   await window.kilorayDesktop?.openPhoneWindow({
-    hostIp: master.host_ip, port: master.host_port || 18182, dbId: master.db_id, name: master.name || master.db_id,
+    osType: master.os_type, hostIp: master.host_ip, port: master.host_port || 18182, dbId: master.db_id, name: master.name || master.db_id,
     width: Number(master.width) || 480, height: Number(master.height) || 854,
-    syncTargets: slaves.map(devKey)
+    syncTargets: iosSlaves.map(devKey),
+    syncFollowers: androidSlaves.map(s => ({
+      key: devKey(s),
+      hostIp: s.host_ip,
+      port: s.host_port || 18182,
+      dbId: s.db_id,
+      name: s.name || s.db_id,
+      width: Number(s.width) || 480,
+      height: Number(s.height) || 854,
+      osType: s.os_type
+    }))
   })
   store.notify(t('正在连接群控窗口，主控 {name} → 同步 {n} 台从机', { name: master.name || master.db_id, n: slaves.length }), 'ok')
 }
@@ -686,6 +740,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.system-tabs :deep(button) { min-width:88px; }
 .cloud-layout { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .workspace-body { display: flex; flex: 1; min-height: 0; }
 .tree-pane { width: 204px; flex-shrink: 0; padding: 18px 12px; overflow-y: auto; }
@@ -772,8 +827,6 @@ input[type=checkbox]:checked::after { content:""; width:7px; height:4px; transfo
 .preview.asleep, .preview.asleep:hover:not(:disabled) {
   background:linear-gradient(134deg, #3e3c42 -10%, #242328 24%, #161619 42%, #101013 42.4%, #111114 76%, #1c1a1e);
 }
-.preview-off-wrap { display:flex; flex-direction:column; align-items:center; gap:8px; }
-.preview-off-text { font-size:11px; color:#ffffffb8; letter-spacing:.03em; }
 .preview-off, .preview-overlay { display:grid; place-items:center; color:white; padding:13px; border-radius:50%; background:linear-gradient(145deg,#ffffff30,#ffffff10); box-shadow:inset 0 1px 1px #ffffff3d, inset 0 0 0 .7px #ffffff2e,0 4px 12px #0002; }
 .preview-off svg { transform:translateX(1px); fill:#ffffffcc; }
 .preview-overlay { opacity:0; position:absolute; background-color:#14111855; backdrop-filter:blur(18px); }

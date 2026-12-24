@@ -23,6 +23,16 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // An open window must keep navigating if an update replaces dist/assets.
+        // Keep the separate phone window and recording code lazy.
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (id.includes('/src/views/') && !id.includes('/PhoneWindowView.vue')) return 'workspace'
+        }
+      }
+    }
   }
 })

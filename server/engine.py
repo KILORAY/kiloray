@@ -258,6 +258,16 @@ class Platform(ImageCatalog):
         from watchdog import SelfHealingWatchdog
         self.watchdog = SelfHealingWatchdog(log_path=self.root / 'watchdog-events.jsonl')
         self.ios = IosPlatform(self.root, self.docker, self.boots, privileged)
+        try:
+            from ios_workflow_api import IosWorkflowAPI
+            self.ios_workflow = IosWorkflowAPI(self.ios)
+        except ImportError:
+            self.ios_workflow = None
+        try:
+            from engagement_pool_api import EngagementPoolAPI
+            self.engagement_pool = EngagementPoolAPI(self.ios_workflow) if self.ios_workflow else None
+        except ImportError:
+            self.engagement_pool = None
         self.privileged = privileged
         if not self.profiles_file.exists():
             with (self.root / 'images.lock').open('a') as lock:
@@ -730,7 +740,36 @@ class Platform(ImageCatalog):
                     raise
         return self.docker.run(args, 60)
 
+    def _write_boot_props(self, identity, props):
+        """Write read-only boot.prop for kiloray_aosp containers (avoids 4KB kernel cmdline limits)."""
+        props_dir = self.root / 'boot-props'
+        props_dir.mkdir(parents=True, exist_ok=True)
+        path = props_dir / (identity + '.prop')
+        lines = [f'{k}={v}' for k, v in sorted(props.items())]
+        tmp = path.with_suffix('.tmp')
+        tmp.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        tmp.chmod(0o644)
+        tmp.replace(path)
+        return path
+
+    @staticmethod
+    def _write_display_ctl(identity, directive, *, ipc_root='/var/lib/kiloray/stream-ipc'):
+        """Signal on-demand display mode (HEADLESS / LOW_POWER / INTERACTIVE) to kiloray_aosp HWC."""
+        ipc_dir = pathlib.Path(ipc_root) / identity
+        if not ipc_dir.is_dir():
+            return False
+        ctl = ipc_dir / 'display.ctl'
+        try:
+            tmp = ipc_dir / '.display.ctl.tmp'
+            tmp.write_text(str(directive).strip() + '\n', encoding='utf-8')
+            tmp.chmod(0o644)
+            tmp.replace(ctl)
+            return True
+        except OSError:
+            return False
+
     def _create_args(self, identity, spec, reference, gpu, port, profile=None):
+        runtime_flavor = (profile or {}).get('runtime_flavor', 'redroid')
         args = ['create', '--name', 'kiloray-' + identity,
                 '--label', 'kiloray.owner=' + self.owner, '--label', 'kiloray.id=' + identity,
                 '--privileged', '--pull=never', '--restart', 'no', '--network', 'bridge',
@@ -741,7 +780,7 @@ class Platform(ImageCatalog):
         if spec['cpuset']:
             args += ['--cpuset-cpus', spec['cpuset']]
         ksm_init = pathlib.Path('/opt/kiloray/kiloray-ksm-init')
-        use_ksm_init = (platform.system() == 'Linux'
+        use_ksm_init = (runtime_flavor != 'kiloray_aosp' and platform.system() == 'Linux'
                         and ksm_init.is_file() and pathlib.Path('/sys/kernel/mm/ksm/run').is_file())
         if use_ksm_init:
             args += ['--mount', f'type=bind,source={ksm_init},target=/kiloray-ksm-init,readonly',
@@ -765,13 +804,38 @@ class Platform(ImageCatalog):
         if spec.get('template'):
             from adi_api import expand_partition_identity
             props = expand_partition_identity(props, identity)
+        if gpu == 'mali':
+            # Rockchip Mali Gralloc (android.hardware.graphics.allocator-V1-bifrost.so) aborts
+            # if a consumer device template overwrites ro.board.platform (e.g. to gs201).
+            props['ro.board.platform'] = 'rk3588'
         if gpu == 'host' and any('target=/vendor/lib64/hw/gralloc.kiloray.so,' in arg for arg in args):
             props.setdefault('ro.hardware.gralloc', 'kiloray')
         if any('target=/vendor/bin/hw/kiloray-radio-aidl-service,' in arg for arg in args):
             props.setdefault('ro.radio.noril', 'no')
         bridge_mode = spec.get('arm_translation')
         if bridge_mode in self.ARM_TRANSLATION_PROPS:
-            props.update(self.ARM_TRANSLATION_PROPS[bridge_mode])
+            if bridge_mode == 'ndk' and profile.get('abi64_only'):
+                props.update({
+                    'ro.product.cpu.abilist': 'x86_64,arm64-v8a',
+                    'ro.product.cpu.abilist64': 'x86_64,arm64-v8a',
+                    'ro.dalvik.vm.isa.arm64': 'x86_64',
+                    'ro.enable.native.bridge.exec': '0',
+                    'ro.enable.native.bridge.exec64': '0',
+                    'ro.dalvik.vm.native.bridge': ARM_TRANSLATION_LIBRARIES['ndk'],
+                })
+            else:
+                props.update(self.ARM_TRANSLATION_PROPS[bridge_mode])
+        if runtime_flavor == 'kiloray_aosp':
+            # Inject unlimited properties via read-only /etc/kiloray/boot.prop (zero cmdline limit).
+            props.setdefault('ro.hardware.egl', 'angle' if gpu == 'guest' else 'mali')
+            props['persist.vendor.display.width'] = str(spec['width'])
+            props['persist.vendor.display.height'] = str(spec['height'])
+            props['persist.vendor.display.fps'] = str(spec['fps'])
+            props['persist.vendor.display.dpi'] = str(spec['dpi'])
+            boot_prop_file = self._write_boot_props(identity, props)
+            args += ['--mount', f'type=bind,source={boot_prop_file},target=/etc/kiloray/boot.prop,readonly']
+            args += [reference]
+            return args
         args += [reference]
         if use_ksm_init:
             # Preserve redroid's default Entrypoint flags when wrapping /init.
@@ -1056,6 +1120,10 @@ class Platform(ImageCatalog):
                     self.framework_checks.pop(identity,None)
                     self._recover_one(identity,generation,item['ID'])
                 elif watch and item['State'] == 'running':
+                    with self.scheduler.lock:
+                        sleeping = identity in self.scheduler.frozen or identity in self.scheduler.deep_idle
+                    if sleeping:
+                        continue
                     prev = self.framework_checks.get(identity)
                     if not prev or time.monotonic() - prev[1] >= 25:
                         probes[identity] = item['ID']
@@ -1319,6 +1387,40 @@ class Platform(ImageCatalog):
             result.append(view)
         result += deleted
         return {'count': len(result), 'list': result}
+
+    def reclaim_disk(self):
+        """Reclaim Docker volumes belonging to confirmed-deleted Android instances and stale capacity probes."""
+        with self.lock:
+            deleted_ids = [
+                r['id'] for r in self.db.execute("SELECT id FROM instances WHERE state='deleted'").fetchall()
+            ]
+            active_ids = {
+                r['id'] for r in self.db.execute("SELECT id FROM instances WHERE state!='deleted'").fetchall()
+            }
+        existing_vols = set()
+        try:
+            out = self.docker.run(['volume', 'ls', '--format', '{{.Name}}'], 15)
+            existing_vols = {line.strip() for line in out.splitlines() if line.strip()}
+        except Fault:
+            return {'removed_volumes': [], 'failed_volumes': [], 'reclaimed_count': 0}
+
+        candidates = []
+        for identity in deleted_ids:
+            vol = 'kiloray-data-' + identity
+            if vol in existing_vols and identity not in active_ids:
+                candidates.append(vol)
+        for vol in sorted(existing_vols):
+            if vol.startswith('kiloray-capacity-'):
+                candidates.append(vol)
+
+        removed, failed = [], []
+        for vol in candidates:
+            try:
+                self.docker.run(['volume', 'rm', '-f', vol], 20)
+                removed.append(vol)
+            except Fault:
+                failed.append(vol)
+        return {'removed_volumes': removed, 'failed_volumes': failed, 'reclaimed_count': len(removed)}
 
     def shell(self, identity, command):
         if not isinstance(command, str) or not 0 < len(command) <= 65536 or '\0' in command:
@@ -1808,12 +1910,62 @@ class Platform(ImageCatalog):
         out = self.docker.run(['image', 'prune', '-f'], 60)
         return {'removed': removed, 'pruned': True, 'output': out.strip()}
 
+    def _host_adb_pubkey(self):
+        """Return the stream-relay host ADB public key line, deriving it via `adb pubkey` if needed."""
+        adb_dir = self.stream_dir.parent / 'adb' / '.android'
+        pub_file = adb_dir / 'adbkey.pub'
+        key_file = adb_dir / 'adbkey'
+        raw = ''
+        try:
+            if pub_file.is_file():
+                raw = pub_file.read_text(encoding='utf-8', errors='ignore').strip()
+            elif key_file.is_file():
+                adb_bin = shutil.which('adb')
+                if adb_bin:
+                    out = subprocess.run(
+                        [adb_bin, 'pubkey', str(key_file)],
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                        text=True, timeout=5, check=False,
+                    )
+                    if out.returncode == 0:
+                        raw = out.stdout.strip()
+        except Exception:
+            return ''
+        line = raw.splitlines()[0].strip() if raw else ''
+        if not line or any(ord(ch) < 0x20 or ord(ch) > 0x7e for ch in line):
+            return ''
+        return line
+
+    def _ensure_guest_adb_auth(self, cid):
+        """Authorize the host stream-relay ADB key inside ro.adb.secure=1 guests (e.g. LineageOS/RK3588)."""
+        pubkey = self._host_adb_pubkey()
+        if not pubkey:
+            return False
+        script = (
+            'if [ "$(getprop ro.adb.secure)" = "1" ] && [ -n "$KILORAY_ADB_PUB" ]; then '
+            'mkdir -p /data/misc/adb && '
+            'grep -qxF "$KILORAY_ADB_PUB" /data/misc/adb/adb_keys 2>/dev/null || '
+            '{ printf "%s\\n" "$KILORAY_ADB_PUB" >> /data/misc/adb/adb_keys && '
+            'chown 1000:2000 /data/misc/adb/adb_keys 2>/dev/null || true; '
+            'chmod 640 /data/misc/adb/adb_keys 2>/dev/null || true; '
+            'setprop ctl.restart adbd 2>/dev/null || true; }; fi'
+        )
+        try:
+            self.docker.run(
+                ['exec', '-e', 'KILORAY_ADB_PUB=' + pubkey, cid, '/system/bin/sh', '-c', script],
+                timeout=8,
+            )
+            return True
+        except Exception:
+            return False
+
     def _optimize_booted_guest(self, identity, cid):
         """Apply universal low-overhead guest settings once Android finishes boot."""
         try:
             self.docker.run(['exec', cid, '/system/bin/sh', '-c', UNIVERSAL_BOOT_OPTIMIZE_SCRIPT], timeout=8)
         except Exception:
             pass
+        self._ensure_guest_adb_auth(cid)
 
     def _freeze_guest(self, cid):
         """Freeze a deep-idle container via cgroup.freeze (0% CPU, cold RAM compressed to zRAM)."""

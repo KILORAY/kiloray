@@ -1,11 +1,8 @@
 <template>
-  <div class="page automation">
-    <div v-if="mode !== 'plugins'" class="segmented modebar" role="group" :aria-label="$t('编辑模式')">
-      <button :aria-pressed="mode === 'flow'" @click="mode = 'flow'">{{ $t('工作流') }}</button>
-      <button :aria-pressed="mode === 'script'" @click="mode = 'script'">{{ $t('脚本编辑') }}</button>
-      <button @click="$router.push('/plugins')">{{ $t('插件') }}</button>
-      <button :aria-pressed="mode === 'single'" @click="mode = 'single'">{{ $t('单机流程') }}</button>
-    </div>
+  <div class="page automation" :class="{ collection: mode === 'list' }">
+    <WorkspaceTabs v-if="mode !== 'plugins'" v-model="editorMode" class="modebar"
+      :items="editors" :label="$t('编辑模式')" />
+    <WorkflowListView v-if="mode === 'list'" @edit-flow="openFlowForWorkflow" />
     <AutomationStudio v-if="visitedEditor" v-show="studioMode" :active="studioMode" :guided="guided" />
     <PluginWorkspace v-if="visitedPlugins" v-show="mode === 'plugins'" :active="mode === 'plugins'" />
     <div v-show="mode === 'single'" class="page-head">
@@ -144,6 +141,8 @@ import {
   Plus, RefreshCw, ScanText, SlidersHorizontal, Smartphone, Square, Terminal, Trash2, Type, Undo2
 } from 'lucide-vue-next'
 import AutomationStudio from '@/components/AutomationStudio.vue'
+import WorkspaceTabs from '@/components/WorkspaceTabs.vue'
+import WorkflowListView from '@/components/WorkflowListView.vue'
 import PluginWorkspace from '@/components/PluginWorkspace.vue'
 import WorkflowAction from '@/components/WorkflowAction.vue'
 import { devKey } from '@/deviceKey'
@@ -157,17 +156,32 @@ const tabs = { actions: '动作', scripts: '脚本库', history: '运行记录' 
 const tab = ref<keyof typeof tabs>('actions')
 const store = useAppStore()
 const route = useRoute()
-const editorMode = ref<'flow' | 'script' | 'single'>('script')
-const mode = computed({
-  get: () => route.path === '/plugins' ? 'plugins' as const : editorMode.value,
-  set: value => { if (value !== 'plugins') editorMode.value = value }
-})
+const editors = [
+  {value:'list', label:'工作流列表'}, {value:'flow', label:'可视化编排'},
+  {value:'script', label:'脚本编辑'}, {value:'single', label:'单机流程'}
+] as const
+const editorMode = ref<'list' | 'flow' | 'script' | 'single'>('list')
+function openFlowForWorkflow(wf: { id: string; name: string }) {
+  const planId = `wf-${wf.id}`
+  try {
+    const storage = 'kiloray.guided.v1'
+    const raw = JSON.parse(localStorage.getItem(storage) || 'null')
+    const plans = Array.isArray(raw?.plans) ? raw.plans : []
+    if (!plans.some((p: { id?: string }) => p?.id === planId)) {
+      plans.unshift({ id: planId, name: wf.name || '未命名流程', steps: [], targets: [], app: 'instagram' })
+    }
+    localStorage.setItem(storage, JSON.stringify({ plans, active: planId }))
+  } catch { /* ignore storage failure */ }
+  window.dispatchEvent(new CustomEvent('kiloray:select-flow-plan', { detail: { id: planId, name: wf.name } }))
+  editorMode.value = 'flow'
+}
+const mode = computed(() => route.path === '/plugins' ? 'plugins' : editorMode.value)
 const visitedEditor = ref(false)
 const studioMode = computed(() => mode.value === 'flow' || mode.value === 'script')
 const visitedPlugins = ref(false), guided = ref(false)
 watch(mode, m => {
   if (m === 'plugins') visitedPlugins.value = true
-  else visitedEditor.value = true
+  else if (m === 'flow' || m === 'script') visitedEditor.value = true
   if (m === 'flow' || m === 'script') guided.value = m === 'flow'
 }, { immediate:true })
 const selectedId = ref('')
@@ -478,8 +492,7 @@ onUnmounted(() => {
 .step-details input { margin-top:4px; }
 .step-details select { align-self:end; width:10rem; }
 .library { padding:12px; display:flex; flex-direction:column; gap:12px; position:sticky; top:0; max-height:calc(100dvh - 158px); overflow:auto; }
-.segmented { display:flex; padding:3px; background:var(--well); border-radius:12px; }
-.modebar button { min-width:98px; }
+.library .segmented { display:flex; padding:3px; background:var(--well); border-radius:12px; }
 .segmented button { flex:auto; color:var(--muted); padding-inline:4px; }
 .segmented button[aria-pressed=true] { background:var(--raised); color:var(--fg); box-shadow:var(--lift); }
 .palette { display:grid; gap:4px; }

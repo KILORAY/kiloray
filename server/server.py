@@ -130,6 +130,14 @@ def make_server(app, address=('127.0.0.1', 18192), token=None):
                 return app.ios.action(path.rsplit('/', 1)[1], body.get('ids') or body.get('db_ids'))
             if path == '/ios_api/v1/clone' and not get:
                 return app.ios.clone(body)
+            if path == '/ios_api/v1/install_ipa' and not get:
+                return app.ios.install_ipa(body)
+            if path == '/ios_api/v1/reset' and not get:
+                return app.ios.reset(body)
+            if path == '/ios_api/v1/disk/reclaim' and not get:
+                return app.ios.reclaim_disk()
+            if path == '/container_api/v1/disk/reclaim' and not get:
+                return app.reclaim_disk()
             if path == '/ios_api/v1/snapshots' and get:
                 qs = parse_qs(urlsplit(self.path).query)
                 return app.ios.list_snapshots(qs.get('id', [None])[0])
@@ -139,10 +147,139 @@ def make_server(app, address=('127.0.0.1', 18192), token=None):
                 return app.ios.restore_snapshot(body)
             if path == '/ios_api/v1/snapshots/delete' and not get:
                 return app.ios.delete_snapshot(body)
+            if path == '/ios_api/v1/proxy/apply' and not get:
+                return app.ios_workflow.apply_proxy(body)
+            if path == '/ios_api/v1/proxy/clear' and not get:
+                return app.ios_workflow.clear_proxy(body)
+            if path == '/ios_api/v1/proxy/status' and not get:
+                return app.ios_workflow.proxy_status(body)
+            if path == '/ios_api/v1/env/set' and not get:
+                return app.ios_workflow.set_env(body)
+            if path == '/ios_api/v1/input/text' and not get:
+                return app.ios_workflow.input_text(body)
+            if path == '/ios_api/v1/accounts/backups' and get:
+                qs = parse_qs(urlsplit(self.path).query)
+                return app.ios_workflow.list_backups(qs.get('appId', [None])[0])
+            if path == '/ios_api/v1/accounts/export' and not get:
+                return app.ios_workflow.export_backup(body)
+            if path == '/ios_api/v1/accounts/restore' and not get:
+                return app.ios_workflow.restore_backup(body)
+            if path == '/ios_api/v1/accounts/delete' and not get:
+                return app.ios_workflow.delete_backup(body)
+            if path == '/ios_api/v1/pools' and get:
+                return app.ios_workflow.get_pools()
+            if path == '/ios_api/v1/pools/save' and not get:
+                return app.ios_workflow.save_pools(body)
+            if path == '/ios_api/v1/pools/assign_proxy' and not get:
+                return app.ios_workflow.assign_pool_proxy(body)
+            if path == '/ios_api/v1/workflows/run' and not get:
+                return app.ios_workflow.start_workflow(body)
+            if path == '/ios_api/v1/workflows/status' and get:
+                qs = parse_qs(urlsplit(self.path).query)
+                return app.ios_workflow.workflow_status(qs.get('jobId', [None])[0])
+            if path == '/ios_api/v1/workflows/stop' and not get:
+                return app.ios_workflow.stop_workflow(body)
+            if path == '/ios_api/v1/workflows/templates' and get:
+                return app.ios_workflow.list_templates()
+            if path == '/ios_api/v1/workflows/recipes' and get:
+                return app.ios_workflow.list_recipes()
+            if path == '/ios_api/v1/workflows/recipes/save' and not get:
+                return app.ios_workflow.save_recipe(body)
+            if path == '/ios_api/v1/workflows/recipes/delete' and not get:
+                return app.ios_workflow.delete_recipe(body)
+            if path == '/pool_api/v1/accounts' and get:
+                return app.engagement_pool.list_accounts(parse_qs(urlsplit(self.path).query))
+            if path == '/pool_api/v1/accounts/export_csv' and get:
+                return {'csv': app.engagement_pool.export_csv_text(parse_qs(urlsplit(self.path).query))}
+            if path == '/pool_api/v1/config' and get:
+                return app.engagement_pool.get_config()
+            if path == '/pool_api/v1/config' and not get:
+                return app.engagement_pool.save_config(body)
+            if path == '/pool_api/v1/dm/import' and not get:
+                return app.engagement_pool.import_dm_targets(body)
+            if path == '/pool_api/v1/schedule' and not get:
+                return app.engagement_pool.save_schedule(body)
+            if path == '/pool_api/v1/batch/start' and not get:
+                return app.engagement_pool.start_batch(body)
+            if path == '/pool_api/v1/batch/status' and get:
+                return app.engagement_pool.batch_status()
+            if path == '/pool_api/v1/batch/stop' and not get:
+                return app.engagement_pool.stop_batch()
             ios_logs = re.fullmatch(r'/ios_api/v1/logs/(IOS[A-F0-9]{20})', path)
             if ios_logs and get:
                 qs = parse_qs(urlsplit(self.path).query)
                 return app.ios.logs(ios_logs.group(1), tail=qs.get('tail', ['40'])[0])
+            if path == '/ios_api/v1/ui_tree' and get:
+                qs = parse_qs(urlsplit(self.path).query)
+                iid = (qs.get('id') or [''])[0]
+                return app.ios.dump_ui_tree(iid, timeout=float((qs.get('timeout') or ['1.5'])[0]))
+            if path == '/v1/authenticity/keybox':
+                from device_authenticity import DeviceAuthenticityManager
+                mgr = DeviceAuthenticityManager(app.root, ios=app.ios)
+                if get:
+                    return mgr.keybox_status()
+                if body.get('action') == 'delete':
+                    return mgr.delete_keybox()
+                try:
+                    return mgr.save_keybox(body.get('xml', ''))
+                except ValueError as exc:
+                    raise Fault(str(exc), 400) from exc
+            if path == '/v1/authenticity/apply' and not get:
+                from device_authenticity import DeviceAuthenticityManager
+                mgr = DeviceAuthenticityManager(app.root, ios=app.ios)
+                iid = str(body.get('id') or body.get('instance_id') or '')
+                if iid.startswith('IOS'):
+                    return mgr.apply_ios_hardening(
+                        iid,
+                        model=str(body.get('model') or 'iPhone15,2'),
+                        country=str(body.get('country') or 'US'),
+                    )
+                raise Fault('Android authenticity hardening must be invoked via gateway (18182)', 400)
+            if path == '/v1/authenticity/audit' and get:
+                from device_authenticity import DeviceAuthenticityManager
+                mgr = DeviceAuthenticityManager(app.root, ios=app.ios)
+                qs = parse_qs(urlsplit(self.path).query)
+                iid = (qs.get('id') or [''])[0]
+                if iid.startswith('IOS'):
+                    return mgr.audit_ios(iid)
+                raise Fault('Android authenticity audit must be invoked via gateway (18182)', 400)
+            if path.startswith('/v1/managed_workflows') or path.startswith('/v1/cf_email'):
+                if not hasattr(app, 'managed_workflows'):
+                    try:
+                        from managed_workflow_engine import ManagedWorkflowEngine
+                    except ImportError as exc:
+                        raise Fault('Managed workflow extension is not installed', 501) from exc
+                    app.managed_workflows = ManagedWorkflowEngine(
+                        app.root, ios=app.ios, ios_workflow=app.ios_workflow,
+                        engagement_pool=app.engagement_pool,
+                    )
+                mw = app.managed_workflows
+                if path == '/v1/managed_workflows' and get:
+                    return {'workflows': mw.list_workflows()}
+                if path == '/v1/managed_workflows' and not get:
+                    return mw.save_workflow(body)
+                if path == '/v1/managed_workflows/status' and get:
+                    qs = parse_qs(urlsplit(self.path).query)
+                    return mw.status((qs.get('id') or [''])[0])
+                if path == '/v1/managed_workflows/start' and not get:
+                    return mw.start_workflow(str(body.get('id') or ''))
+                if path == '/v1/managed_workflows/stop' and not get:
+                    return mw.stop_workflow(str(body.get('id') or ''))
+                if path == '/v1/managed_workflows/delete' and not get:
+                    return mw.delete_workflow(str(body.get('id') or ''))
+                if path == '/v1/managed_workflows/export' and not get:
+                    from managed_workflow_engine import export_flow_bundle
+                    wf = mw.get_workflow(str(body.get('id') or ''))
+                    if not wf:
+                        raise Fault('工作流不存在', 404)
+                    return export_flow_bundle(wf)
+                if path == '/v1/managed_workflows/import' and not get:
+                    from managed_workflow_engine import import_flow_bundle
+                    return mw.save_workflow(import_flow_bundle(body))
+                if path == '/v1/cf_email/test' and not get:
+                    return mw.cf_email.test_connection(body)
+                if path == '/v1/cf_email/pool':
+                    return mw.cf_email.load() if get else mw.cf_email.save(body.get('providers') or [], body.get('strategy') or 'round_robin')
             if path == '/v1/get_img_list' and get:
                 return {'list': [{'name': k, **v} for k, v in app.profiles().items()]}
             if path == '/container_api/v1/get_db':
@@ -265,7 +402,7 @@ def make_server(app, address=('127.0.0.1', 18192), token=None):
 
 
 def recovery_loop(app, stop):
-    while not stop.wait(6):
+    while not stop.wait(12):
         try:
             app.recover_exited()
         except (Fault, OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:

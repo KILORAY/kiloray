@@ -148,10 +148,25 @@ def expand_partition_identity(props, identity=None):
     expanded.setdefault('ro.boot.verifiedbootstate', 'green')
     expanded.setdefault('ro.boot.flash.locked', '1')
     expanded.setdefault('ro.boot.vbmeta.device_state', 'locked')
+    expanded.setdefault('ro.boot.vbmeta.avb_version', '1.2')
+    expanded.setdefault('ro.boot.vbmeta.hash_alg', 'sha256')
+    expanded.setdefault('ro.boot.vbmeta.size', '8192')
+    expanded.setdefault('ro.boot.warranty_bit', '0')
+    expanded.setdefault('ro.warranty_bit', '0')
+    expanded.setdefault('ro.crypto.state', 'encrypted')
+    expanded.setdefault('ro.build.selinux', '0')
+    expanded.setdefault('ro.secure', '1')
+    expanded.setdefault('ro.adb.secure', '1')
+    m_ver = re.search(r':(\d+)(?:\.\d+)*/', fp)
+    android_major = m_ver.group(1) if m_ver else '15'
+    from device_authenticity import DEFAULT_PATCH_BY_ANDROID, FIRST_API_BY_ANDROID, generate_vbmeta_digest
+    expanded.setdefault('ro.build.version.security_patch', DEFAULT_PATCH_BY_ANDROID.get(android_major, '2024-11-05'))
+    expanded.setdefault('ro.product.first_api_level', FIRST_API_BY_ANDROID.get(android_major, '33'))
     if identity:
         serial = hashlib.sha256(('kiloray-serial:' + identity).encode()).hexdigest()[:12].upper()
         expanded.setdefault('ro.serialno', serial)
         expanded.setdefault('ro.boot.serialno', serial)
+        expanded.setdefault('ro.boot.vbmeta.digest', generate_vbmeta_digest(identity))
     return expanded
 
 

@@ -25,7 +25,7 @@ POWER_MODES = ('performance', 'resident', 'balanced', 'density')
 DEFAULT_POWER_MODE = 'balanced'
 # The wall can request one PNG per minute. Allow for queue and network delays.
 PREVIEW_GRACE_SECONDS = 90.0
-ACTIVE_CPU_SHARES = 1024
+ACTIVE_CPU_SHARES = 2048
 BACKGROUND_CPU_SHARES = 512
 IDLE_CPU_SHARES = 256
 DEEP_IDLE_CPU_SHARES = 128

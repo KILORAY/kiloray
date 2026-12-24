@@ -10,8 +10,11 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import tempfile
 import threading
+import time
 import uuid
+import zipfile
 from urllib.request import urlopen
 
 from engine import Fault
@@ -64,6 +67,12 @@ class IosPlatform:
         ''')
         self.snapshots_dir = self.root / 'ios-snapshots'
         self.snapshots_dir.mkdir(parents=True, exist_ok=True)
+        # Optional iDroid guest binaries (idroid-installd, idroid-dns, iDroidAudio.driver)
+        # and shared read-only OverlayFS iOS base image.
+        base_root = self.root.parent if self.root.name == 'linux-runtime' else self.root
+        self.guest_dir = base_root / 'ios-guest'
+        self.base_dir = base_root / 'ios-base'
+        self.instances_dir = base_root / 'ios-instances'
         self.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)', ('owner', str(uuid.uuid4())))
         self.db.execute("DELETE FROM ios_instances WHERE state='deleted'")
         self.db.commit()
@@ -315,6 +324,93 @@ class IosPlatform:
             items = [describe(row) for row in rows]
         return {'count': len(items), 'list': items}
 
+    def _has_overlay_base(self):
+        return (self.base_dir / 'root' / '.system-volume').is_file()
+
+    def _prepare_overlay_dirs(self, identity):
+        inst = self.instances_dir / identity
+        data_dir = inst / 'data'
+        root_dir = data_dir / 'root'
+        upper = inst / 'upper'
+        work = inst / 'work'
+        for d in (root_dir, upper, work):
+            d.mkdir(parents=True, exist_ok=True)
+        for item in ('aks.key', 'device-identity.applied', 'display-mode', 'disks'):
+            src = self.base_dir / item
+            dst = data_dir / item
+            if src.exists() and not dst.exists():
+                subprocess.run(['cp', '-a', '--reflink=auto', '--sparse=always', str(src), str(dst)], check=True, timeout=30)
+        vol_name = 'kiloray-ios-root-' + identity
+        try:
+            self.docker.run(['volume', 'inspect', vol_name], 10)
+        except Fault:
+            opts = f'lowerdir={self.base_dir / "root"},upperdir={upper},workdir={work}'
+            self.docker.run([
+                'volume', 'create', '--driver', 'local',
+                '--opt', 'type=overlay', '--opt', 'device=overlay', '--opt', 'o=' + opts,
+                vol_name,
+            ], 15)
+        return data_dir, vol_name
+
+    def _teardown_overlay(self, identity, remove_dir=True):
+        inst = self.instances_dir / identity
+        for _ in range(2):
+            try:
+                self.docker.run(['volume', 'rm', '-f', 'kiloray-ios-root-' + identity], 15)
+                break
+            except Fault:
+                time.sleep(0.5)
+        if remove_dir:
+            shutil.rmtree(inst, ignore_errors=True)
+            proxy_dir = self.root / 'ios-workflow' / 'proxies' / identity
+            pid_file = proxy_dir / 'mihomo.pid'
+            if pid_file.is_file():
+                try:
+                    os.kill(int(pid_file.read_text().strip()), 15)
+                except Exception:
+                    pass
+            shutil.rmtree(proxy_dir, ignore_errors=True)
+        else:
+            for sub in ('upper', 'work'):
+                p = inst / sub
+                if p.exists():
+                    shutil.rmtree(p, ignore_errors=True)
+                p.mkdir(parents=True, exist_ok=True)
+
+    def reclaim_disk(self):
+        """Reclaim orphaned iOS overlay directories, volumes, and stale proxy state."""
+        with self.lock:
+            active_ids = {
+                r[0] for r in self.db.execute("SELECT id FROM ios_instances WHERE state!='deleted'").fetchall()
+            }
+        removed_dirs, removed_volumes = [], []
+        if self.instances_dir.is_dir():
+            for child in list(self.instances_dir.iterdir()):
+                if IOS_ID_RE.fullmatch(child.name) and child.name not in active_ids:
+                    self._teardown_overlay(child.name, remove_dir=True)
+                    removed_dirs.append(child.name)
+        proxy_root = self.root / 'ios-workflow' / 'proxies'
+        if proxy_root.is_dir():
+            for child in list(proxy_root.iterdir()):
+                if IOS_ID_RE.fullmatch(child.name) and child.name not in active_ids:
+                    shutil.rmtree(child, ignore_errors=True)
+                    removed_dirs.append('proxy:' + child.name)
+        try:
+            vols = [v.strip() for v in self.docker.run(['volume', 'ls', '--format', '{{.Name}}'], 15).splitlines() if v.strip()]
+            for vol in vols:
+                for prefix in ('kiloray-ios-root-', 'kiloray-ios-data-'):
+                    if vol.startswith(prefix):
+                        ident = vol[len(prefix):]
+                        if IOS_ID_RE.fullmatch(ident) and ident not in active_ids:
+                            try:
+                                self.docker.run(['volume', 'rm', '-f', vol], 15)
+                                removed_volumes.append(vol)
+                            except Fault:
+                                pass
+        except Fault:
+            pass
+        return {'removed_dirs': removed_dirs, 'removed_volumes': removed_volumes}
+
     def create(self, body):
         self._require_arm64()
         if not isinstance(body, dict):
@@ -331,12 +427,12 @@ class IosPlatform:
         image = str(body.get('image') or IOS_IMAGE_DEFAULT).strip()
         if not re.fullmatch(r'[A-Za-z0-9_.:/@-]{1,255}', image):
             raise Fault('Invalid iOS container image reference', 400)
-        memory = body.get('memory', 8192)
-        if isinstance(memory, bool) or not isinstance(memory, int) or not 4096 <= memory <= 65536:
-            raise Fault('iOS memory must be 4096..65536 MiB', 400)
-        refresh = body.get('refresh', 30)
-        if isinstance(refresh, bool) or not isinstance(refresh, int) or not 15 <= refresh <= 120:
-            raise Fault('iOS refresh rate must be 15..120 Hz', 400)
+        memory = body.get('memory', 2560)
+        if isinstance(memory, bool) or not isinstance(memory, int) or not 1536 <= memory <= 65536:
+            raise Fault('iOS memory must be 1536..65536 MiB', 400)
+        refresh = body.get('refresh', 15)
+        if isinstance(refresh, bool) or not isinstance(refresh, int) or not 10 <= refresh <= 120:
+            raise Fault('iOS refresh rate must be 10..120 Hz', 400)
         cpus = body.get('cpus')
         if cpus is not None:
             if isinstance(cpus, bool) or not isinstance(cpus, (int, float)) or not 1.0 <= float(cpus) <= 16.0:
@@ -357,8 +453,18 @@ class IosPlatform:
             spec['firmware_volume'] = shared_fw
 
         container_name = 'kiloray-ios-' + identity
+        use_overlay = self._has_overlay_base()
+        if use_overlay:
+            spec['storage'] = 'overlay'
         with self.lock:
             port = self._allocate_port()
+            extra_mounts = []
+            if use_overlay:
+                inst_data, root_vol = self._prepare_overlay_dirs(identity)
+                data_mount = f'type=bind,source={inst_data},target=/data'
+                extra_mounts = ['--mount', f'type=volume,source={root_vol},target=/data/root']
+            else:
+                data_mount = f'type=volume,source=kiloray-ios-data-{identity},target=/data'
             args = [
                 'create', '--name', container_name,
                 '--platform', 'linux/arm64',
@@ -367,19 +473,34 @@ class IosPlatform:
                 '--security-opt', 'seccomp=unconfined',
                 '--restart', 'no',
                 '--memory', f'{memory}m',
-                *container_resource_flags(memory, cpus, self._host_cpus(), pids_limit=4096),
+                *container_resource_flags(memory, cpus, self._host_cpus(), pids_limit=16384),
                 '--publish', f'127.0.0.1:{port}:8080',
                 '--publish', f'127.0.0.1:{port + 2000}:27042',
-                '--mount', f'type=volume,source=kiloray-ios-data-{identity},target=/data',
+                '--mount', data_mount,
+                *extra_mounts,
                 '-e', 'IDROID_DATA=/data',
                 '-e', f'IDROID_DEVICE={device}',
                 '-e', 'IDROID_WEB_PORT=8080',
                 '-e', f'IDROID_REFRESH={refresh}',
-                '-e', 'IDROID_ARGS=--phone-display 780x1688@2 --no-frame-pace',
+                '-e', 'IDROID_ARGS=--phone-display 780x1688@2 --no-frame-pace --tweaks',
             ]
-            if shared_fw:
+            if shared_fw and not use_overlay:
                 args += ['--mount', f'type=volume,source={shared_fw},target=/data/firmware']
-            args.append(image)
+            # OverlayFS base image already has idroid-installd/idroid-dns pre-installed;
+            # skipping /opt/idroid/guest mount avoids slow `fwprep job` rebuild on every boot.
+            guest_preinstalled = use_overlay and (self.base_dir / 'root' / 'usr' / 'libexec' / 'idroid-installd').is_file()
+            if not guest_preinstalled and self.guest_dir.is_dir() and (self.guest_dir / 'idroid-installd').is_file():
+                args += ['--mount', f'type=bind,source={self.guest_dir},target=/opt/idroid/guest,readonly']
+            if use_overlay:
+                args += [
+                    '--entrypoint', 'python3',
+                    image,
+                    '-c',
+                    'import ctypes, os; ctypes.CDLL(None).prctl(67, 1, 0, 0, 0); '
+                    'os.execvp("/usr/bin/tini", ["/usr/bin/tini", "-g", "--", "/opt/idroid/docker/entrypoint.sh"])',
+                ]
+            else:
+                args.append(image)
             self.docker.run(args, 60)
             try:
                 self.db.execute(
@@ -393,6 +514,8 @@ class IosPlatform:
                     self.docker.run(['rm', '-f', container_name], 15)
                 except Exception:
                     pass
+                if use_overlay:
+                    self._teardown_overlay(identity, remove_dir=True)
                 raise
         if start:
             return self.action('run', [identity])['list'][0]
@@ -404,38 +527,52 @@ class IosPlatform:
             raise Fault('Unsupported iOS lifecycle action', 400)
         if not isinstance(identities, list) or not 1 <= len(identities) <= 16:
             raise Fault('ids must contain 1..16 iOS instance IDs', 400)
-        results = []
-        for identity in identities:
+
+        def run_one(identity):
             with self.lock:
                 row = self._row(identity)
                 detail = self._owned(row)
                 cid = detail['Id']
-                if action == 'run':
-                    if not detail['State']['Running']:
-                        self.docker.run(['start', cid], 30)
-                    state = 'running'
-                elif action == 'stop':
-                    if detail['State']['Running']:
-                        self.docker.run(['stop', '--timeout', '5', cid], 30)
-                    state = 'stopped'
-                elif action == 'reboot':
-                    self.docker.run(['restart', '--time', '5', cid], 40)
-                    state = 'running'
+                spec = json.loads(row['spec'])
+            if action == 'run':
+                if spec.get('storage') == 'overlay':
+                    self._prepare_overlay_dirs(identity)
+                if not detail['State']['Running']:
+                    self.docker.run(['start', cid], 30)
+                state = 'running'
+            elif action == 'stop':
+                if detail['State']['Running']:
+                    self.docker.run(['stop', '--timeout', '5', cid], 30)
+                state = 'stopped'
+            elif action == 'reboot':
+                self.docker.run(['restart', '--time', '5', cid], 40)
+                state = 'running'
+            else:
+                if detail['State']['Running']:
+                    self.docker.run(['stop', '--timeout', '5', cid], 30)
+                self.docker.run(['rm', cid], 30)
+                if spec.get('storage') == 'overlay':
+                    self._teardown_overlay(identity, remove_dir=True)
                 else:
-                    if detail['State']['Running']:
-                        self.docker.run(['stop', '--timeout', '5', cid], 30)
-                    self.docker.run(['rm', cid], 30)
                     try:
                         self.docker.run(['volume', 'rm', '-f', 'kiloray-ios-data-' + identity], 15)
                     except Fault:
                         pass
+                with self.lock:
                     self.db.execute('DELETE FROM ios_instances WHERE id=?', (identity,))
                     self.db.commit()
-                    results.append(dict(self._describe(row), state='deleted', phase='deleted', ready=False))
-                    continue
+                return dict(self._describe(row), state='deleted', phase='deleted', ready=False)
+            with self.lock:
                 self.db.execute('UPDATE ios_instances SET state=? WHERE id=?', (state, identity))
                 self.db.commit()
-                results.append(self._describe(self._row(identity), self._owned(self._row(identity)), probe=(state == 'running')))
+                fresh = self._row(identity)
+            return self._describe(fresh, self._owned(fresh), probe=(state == 'running'))
+
+        if len(identities) == 1:
+            results = [run_one(identities[0])]
+        else:
+            with ThreadPoolExecutor(max_workers=min(4, len(identities))) as pool:
+                results = list(pool.map(run_one, identities))
         return {'count': len(results), 'list': results}
 
     def logs(self, identity, tail=40):
@@ -578,3 +715,201 @@ class IosPlatform:
             return self.action('run', [cloned['id']])['list'][0]
         fresh = self._row(cloned['id'])
         return self._describe(fresh, self._owned(fresh))
+
+    def install_ipa(self, body):
+        """Extract an unencrypted .ipa/.tipa into iDroidInbox for idroid-installd."""
+        if not isinstance(body, dict):
+            raise Fault('JSON object required', 400)
+        identity = body.get('id') or body.get('db_id')
+        ipa_path = str(body.get('ipa_path') or '').strip()
+        if not ipa_path:
+            raise Fault('ipa_path is required', 400)
+        src = pathlib.Path(ipa_path).resolve()
+        if not src.is_file() or src.suffix.lower() not in ('.ipa', '.tipa'):
+            raise Fault('IPA file must exist and end with .ipa or .tipa', 400)
+        row = self._row(identity)
+        detail = self._owned(row)
+        cid = detail['Id']
+        running = bool(detail.get('State', {}).get('Running'))
+
+        job_name = 'ipa-' + uuid.uuid4().hex[:12]
+        with tempfile.TemporaryDirectory(prefix='kiloray-ipa-') as tmp:
+            stage = pathlib.Path(tmp) / job_name
+            stage.mkdir()
+            app_names = set()
+            try:
+                with zipfile.ZipFile(src, 'r') as zf:
+                    for info in zf.infolist():
+                        norm = pathlib.PurePosixPath(info.filename)
+                        if norm.is_absolute() or '..' in norm.parts:
+                            raise Fault('Unsafe path inside IPA archive', 400)
+                        if len(norm.parts) < 2 or norm.parts[0] != 'Payload' or not norm.parts[1].endswith('.app'):
+                            continue
+                        app_names.add(norm.parts[1])
+                        dest = (stage / str(norm)).resolve()
+                        if not str(dest).startswith(str(stage.resolve()) + os.sep) and dest != stage.resolve():
+                            raise Fault('Unsafe extraction target', 400)
+                        if info.is_dir():
+                            dest.mkdir(parents=True, exist_ok=True)
+                        else:
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            with zf.open(info, 'r') as fin, open(dest, 'wb') as fout:
+                                shutil.copyfileobj(fin, fout)
+                            mode = (info.external_attr >> 16) & 0o777
+                            if mode:
+                                os.chmod(dest, mode)
+            except zipfile.BadZipFile as exc:
+                raise Fault('Invalid IPA/ZIP archive', 400) from exc
+            if not app_names:
+                raise Fault('No Payload/*.app bundle found in IPA', 400)
+
+            inbox_rel = '/data/root/private/var/mobile/Media/iDroidInbox'
+            jobs_rel = '/data/root/private/var/idroid/install-jobs'
+            if running:
+                self.docker.run(['exec', cid, 'mkdir', '-p', f'{inbox_rel}/{job_name}.part', jobs_rel], 15)
+                self.docker.run(['cp', str(stage) + '/.', f'{cid}:{inbox_rel}/{job_name}.part/'], 180)
+                self.docker.run([
+                    'exec', cid, 'sh', '-c',
+                    f': > "{jobs_rel}/{job_name}" && '
+                    f'mv "{inbox_rel}/{job_name}.part" "{inbox_rel}/{job_name}" && '
+                    f'if [ -p "{inbox_rel}/.wake" ]; then printf "1" > "{inbox_rel}/.wake" & fi',
+                ], 20)
+                deadline = time.monotonic() + 120.0
+                result_text = None
+                while time.monotonic() < deadline:
+                    out = self.docker.run([
+                        'exec', cid, 'sh', '-c',
+                        f'if [ -f "{inbox_rel}/.results/{job_name}" ]; then cat "{inbox_rel}/.results/{job_name}"; fi',
+                    ], 10).strip()
+                    if out and out.splitlines()[0] in ('installed', 'invalid', 'failed', 'restored'):
+                        result_text = out
+                        break
+                    time.sleep(1.5)
+                return {
+                    'id': identity,
+                    'job': job_name,
+                    'apps': sorted(app_names),
+                    'installed': bool(result_text and result_text.splitlines()[0] == 'installed'),
+                    'receipt': result_text or 'queued',
+                }
+            # Stopped container: stage into inbox volume so idroid-installd installs on next boot
+            self.docker.run([
+                'run', '--rm', '--platform', 'linux/arm64', '--entrypoint', '/bin/sh',
+                '--mount', f'type=volume,source=kiloray-ios-data-{identity},target=/data',
+                '--mount', f'type=bind,source={stage},target=/src,readonly',
+                row['image'], '-c',
+                f'mkdir -p "{inbox_rel}/{job_name}.part" && cp -a /src/. "{inbox_rel}/{job_name}.part/" && '
+                f'mv "{inbox_rel}/{job_name}.part" "{inbox_rel}/{job_name}"',
+            ], 180)
+            return {'id': identity, 'job': job_name, 'apps': sorted(app_names), 'queued': True, 'receipt': 'staged_for_boot'}
+
+    def reset(self, body):
+        """Reset an iOS instance back to a clean or pre-installed snapshot."""
+        if not isinstance(body, dict):
+            raise Fault('JSON object required', 400)
+        identity = body.get('id') or body.get('db_id')
+        snap_id = str(body.get('snapshot_id') or '').strip()
+        start = bool(body.get('bool_start', True))
+        row = self._row(identity)
+        spec = json.loads(row['spec'])
+        if not snap_id and spec.get('storage') == 'overlay':
+            detail = self._owned(row)
+            if detail.get('State', {}).get('Running'):
+                self.action('stop', [identity])
+            self._teardown_overlay(identity, remove_dir=False)
+            self._prepare_overlay_dirs(identity)
+            if start:
+                return self.action('run', [identity])['list'][0]
+            fresh = self._row(identity)
+            return self._describe(fresh, self._owned(fresh))
+        if not snap_id:
+            with self.lock:
+                found = self.db.execute(
+                    'SELECT id FROM ios_snapshots WHERE source_id=? OR device=? ORDER BY created DESC LIMIT 1',
+                    (identity, row['device']),
+                ).fetchone()
+            if found is None:
+                raise Fault('No snapshot available for reset; create a baseline snapshot first', 404)
+            snap_id = found['id']
+        detail = self._owned(row)
+        if detail.get('State', {}).get('Running'):
+            self.action('stop', [identity])
+        self.restore_snapshot({'id': identity, 'snapshot_id': snap_id})
+        if start:
+            return self.action('run', [identity])['list'][0]
+        fresh = self._row(identity)
+        return self._describe(fresh, self._owned(fresh))
+
+    def dump_ui_tree(self, identity, timeout=1.5):
+        """Trigger and read native zero-OCR UIKit view tree from libkiloray_uitree.dylib."""
+        row = self._row(identity)
+        if not row:
+            raise Fault('iOS instance not found', 404)
+        cname = 'kiloray-ios-' + identity
+        token = f'kr_{int(time.time() * 1000)}_{os.getpid()}'
+        wait_ms = int(max(200, min(5000, float(timeout) * 1000)))
+        py_probe = (
+            'import json, time; '
+            f'tok={token!r}; d="/data/root/private/var/tmp"; '
+            'open(d+"/kiloray-uitree.req","w").write(tok+"\\n"); '
+            f'end=time.monotonic()+{wait_ms/1000:.2f}; best=None\n'
+            'while time.monotonic()<end:\n'
+            '  for fn in ("kiloray-uitree.json","kiloray-uitree-sb.json"):\n'
+            '    try:\n'
+            '      p=json.loads(open(d+"/"+fn).read())\n'
+            '      if p.get("token")==tok:\n'
+            '        if fn=="kiloray-uitree.json" and p.get("nodes"): best=p; break\n'
+            '        if best is None: best=p\n'
+            '    except Exception: pass\n'
+            '  if best and best.get("bundle_id")!="com.apple.springboard": break\n'
+            '  if best and time.monotonic()>end-0.25: break\n'
+            '  time.sleep(0.03)\n'
+            'print(json.dumps(best or {}))'
+        )
+        try:
+            raw = self.docker.run(['exec', cname, 'python3', '-c', py_probe], 8)
+            best = json.loads(raw.strip() or '{}')
+            if not best.get('token'):
+                best = None
+        except Exception:
+            best = None
+
+        if not best:
+            return {'id': identity, 'bundle_id': '', 'width': 780, 'height': 1688, 'count': 0, 'nodes': [], 'source': 'uikit_native'}
+
+        pkg = best.get('bundle_id', '')
+        nodes = []
+        seen_icon_text = set()
+        for n in best.get('nodes') or []:
+            cls = n.get('class') or 'UIView'
+            txt = n.get('text') or ''
+            # Deduplicate SpringBoard icon inner image/layer wrappers so each app icon has a unique selector
+            if pkg == 'com.apple.springboard' and cls in ('SBIconImageView', 'SBHIconLayerView', 'SBHClockApplicationIconImageView'):
+                continue
+            if pkg == 'com.apple.springboard' and txt and cls == 'SBIconView':
+                if txt in seen_icon_text:
+                    continue
+                seen_icon_text.add(txt)
+            b = n.get('bounds') or [0, 0, 0, 0]
+            x1, y1, x2, y2 = int(b[0]), int(b[1]), int(b[2]), int(b[3])
+            nodes.append({
+                'text': txt,
+                'resource_id': n.get('id') or '',
+                'class_name': cls,
+                'package': pkg,
+                'content_desc': n.get('desc') or '',
+                'clickable': bool(n.get('clickable')),
+                'enabled': True,
+                'bounds': [x1, y1, x2, y2],
+                'center': [(x1 + x2) // 2, (y1 + y2) // 2],
+                'norm': n.get('norm') or [0.0, 0.0, 0.0, 0.0],
+            })
+        return {
+            'id': identity,
+            'bundle_id': pkg,
+            'width': int(best.get('width') or 780),
+            'height': int(best.get('height') or 1688),
+            'count': len(nodes),
+            'nodes': nodes,
+            'source': 'uikit_native',
+        }

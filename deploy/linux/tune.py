@@ -340,8 +340,9 @@ def apply_tuning(*, zram_percent=50, enable_ksm=True, ksm_pages_to_scan=500, ksm
             else:
                 actions.append(f'{sf_str} already active as swap; keeping existing configuration')
 
-        actions.append('set vm.swappiness=100, vm.page-cluster=0')
-        _write_text('/proc/sys/vm/swappiness', '100', dry_run=dry_run)
+        target_swappiness = 60 if (swapfile_gb and swapfile_gb > 0) else 100
+        actions.append(f'set vm.swappiness={target_swappiness}, vm.page-cluster=0')
+        _write_text('/proc/sys/vm/swappiness', str(target_swappiness), dry_run=dry_run)
         _write_text('/proc/sys/vm/page-cluster', '0', dry_run=dry_run)
         if not dry_run:
             mutated = True

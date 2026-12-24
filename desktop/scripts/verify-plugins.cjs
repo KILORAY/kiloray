@@ -142,7 +142,7 @@ async function main() {
   assert.equal(await evaluate(() => document.querySelector('input[aria-label="市场地址"]').value),'http://127.0.0.1:8787/plugins')
   await clickLabel('.modal','取消')
   await evaluate(() => document.querySelector('.nav-item[href="#/automation"]').click())
-  await clickLabel('.modebar', '插件')
+  await evaluate(() => document.querySelector('.nav-item[href="#/plugins"]').click())
   await until('battery plugin form', () =>
     location.hash === '#/plugins' &&
     document.querySelector('.plugin-hub input[aria-label="最低电量"]:enabled') &&

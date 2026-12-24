@@ -110,6 +110,9 @@ def files():
                      ('curl', 'cacert.pem', 'manifest.json', 'CURL-COPYING', 'OPENSSL-LICENSE.txt'))
     # Keep release paths stable for systemd, the CLI and runtime fingerprints.
     data = {name: source_path(name, root=ROOT).read_bytes() for name in names}
+    ios_uitree = ROOT / 'server/ios-uitree/libkiloray_uitree.dylib'
+    if ios_uitree.is_file():
+        data['ios-uitree/libkiloray_uitree.dylib'] = ios_uitree.read_bytes()
     for program in programs:
         verify_hal(program.name, data[str(program)], data[str(program.with_name('manifest.json'))])
     for asset, digest in ((digitalis.ARCHIVE, digitalis.SHA256), (digitalis.RUNTIME, digitalis.RUNTIME_SHA256)):

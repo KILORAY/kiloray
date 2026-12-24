@@ -16,7 +16,7 @@ import http.client
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from android_api import AndroidAPI, AndroidError
 from legacy_api import LegacyAPI
 from proxy_api import ProxyAPI
@@ -311,6 +311,40 @@ class Gateway:
             return {'code': 200, 'data': {'runtime': GATEWAY_RUNTIME,
                     'upstream_runtime': upstream.get('data') if upstream.get('code') == 200 else None,
                     'complete_replica': False}, 'msg': 'success'}
+        if path == '/v1/authenticity/keybox':
+            from device_authenticity import DeviceAuthenticityManager
+            mgr = DeviceAuthenticityManager(self.identity_file.parent, android=self.android)
+            if method == 'GET':
+                return {'code': 200, 'data': mgr.keybox_status(), 'msg': 'success'}
+            if method == 'POST':
+                try:
+                    data = mgr.delete_keybox() if body.get('action') == 'delete' else mgr.save_keybox(body.get('xml', ''))
+                    return {'code': 200, 'data': data, 'msg': 'success'}
+                except ValueError as exc:
+                    return {'code': 400, 'data': {}, 'msg': str(exc)}
+        if path == '/v1/authenticity/apply' and method == 'POST':
+            iid = str(body.get('id') or body.get('instance_id') or '')
+            if re.fullmatch(r'KILO[A-F0-9]{20}', iid):
+                from device_authenticity import DeviceAuthenticityManager
+                mgr = DeviceAuthenticityManager(self.identity_file.parent, android=self.android)
+                try:
+                    return {'code': 200, 'data': mgr.apply_android_hardening(iid, extra_targets=body.get('targets')), 'msg': 'success'}
+                except Exception as exc:
+                    return {'code': 502, 'data': {}, 'msg': str(exc)}
+            return self.call(raw_path, body)
+        if path == '/v1/authenticity/audit' and method == 'GET':
+            qs = parse_qs(urlsplit(raw_path).query) if 'raw_path' in locals() else {}
+            iid = (qs.get('id') or [''])[0]
+            if re.fullmatch(r'KILO[A-F0-9]{20}', iid):
+                from device_authenticity import DeviceAuthenticityManager
+                mgr = DeviceAuthenticityManager(self.identity_file.parent, android=self.android)
+                try:
+                    return {'code': 200, 'data': mgr.audit_android(iid), 'msg': 'success'}
+                except Exception as exc:
+                    return {'code': 502, 'data': {}, 'msg': str(exc)}
+            return self.call(raw_path)
+        if path.startswith('/v1/managed_workflows') or path.startswith('/v1/cf_email'):
+            return self.call(raw_path, body if method == 'POST' else None)
         if path == '/v1/automation':
             if method != 'POST' or not hasattr(self.android, 'automation'):
                 return {'code': 405, 'data': {}, 'msg': '主机未启用脚本执行器'}
@@ -534,10 +568,26 @@ class Gateway:
             return self.call(path)
         if raw_path == '/ios_api/v1/list?probe=0' and method == 'GET':
             return self.call(raw_path)
-        if path in ('/ios_api/v1/capabilities', '/ios_api/v1/list', '/ios_api/v1/snapshots') and method == 'GET':
-            return self.call(path)
+        if path in ('/ios_api/v1/capabilities', '/ios_api/v1/list', '/ios_api/v1/snapshots',
+                    '/ios_api/v1/accounts/backups', '/ios_api/v1/workflows/status',
+                    '/ios_api/v1/workflows/templates', '/ios_api/v1/workflows/recipes',
+                    '/ios_api/v1/pools', '/ios_api/v1/ui_tree',
+                    '/pool_api/v1/accounts', '/pool_api/v1/accounts/export_csv',
+                    '/pool_api/v1/config', '/pool_api/v1/batch/status') and method == 'GET':
+            return self.call(raw_path)
         if path in ('/ios_api/v1/create', '/ios_api/v1/run', '/ios_api/v1/stop', '/ios_api/v1/reboot', '/ios_api/v1/delete',
-                    '/ios_api/v1/clone', '/ios_api/v1/snapshots/create', '/ios_api/v1/snapshots/restore', '/ios_api/v1/snapshots/delete') and method == 'POST':
+                    '/ios_api/v1/clone', '/ios_api/v1/install_ipa', '/ios_api/v1/reset', '/ios_api/v1/disk/reclaim',
+                    '/container_api/v1/disk/reclaim',
+                    '/ios_api/v1/snapshots/create', '/ios_api/v1/snapshots/restore', '/ios_api/v1/snapshots/delete',
+                    '/ios_api/v1/proxy/apply', '/ios_api/v1/proxy/clear', '/ios_api/v1/proxy/status',
+                    '/ios_api/v1/env/set', '/ios_api/v1/input/text',
+                    '/ios_api/v1/accounts/export', '/ios_api/v1/accounts/restore', '/ios_api/v1/accounts/delete',
+                    '/ios_api/v1/pools/save', '/ios_api/v1/pools/assign_proxy',
+                    '/ios_api/v1/workflows/run', '/ios_api/v1/workflows/stop',
+                    '/ios_api/v1/workflows/recipes/save', '/ios_api/v1/workflows/recipes/delete',
+                    '/pool_api/v1/config',
+                    '/pool_api/v1/dm/import', '/pool_api/v1/schedule',
+                    '/pool_api/v1/batch/start', '/pool_api/v1/batch/stop') and method == 'POST':
             return self.call(path, body)
         if re.fullmatch(r'/ios_api/v1/logs/IOS[A-F0-9]{20}', path) and method == 'GET':
             return self.call(path)

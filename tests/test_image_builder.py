@@ -8,8 +8,11 @@ import tempfile
 import unittest
 import zipfile
 
+import digitalis
+import gms_bundle
 from engine import Fault, Platform
 from image_defaults import LABEL
+from image_profiles import selectable_profile
 from test_x86_arm_translation import checked_profile
 
 
@@ -39,7 +42,7 @@ class BuildDouble:
             label = re.search('LABEL app.kiloray.defaults="(.*)"', self.dockerfile)[1]
             image_id = 'sha256:' + '2' * 64
             info = dict(self.initial, Id=image_id, Config={'Labels': {LABEL: label}},
-                        RootFS={'Layers': ['base-layer', 'new-layer']})
+                        RootFS={'Layers': [*self.initial['RootFS']['Layers'], 'new-layer']})
             self.images[image_id] = info
             Path(args[args.index('--iidfile') + 1]).write_text(image_id)
             self.after_build(info)
@@ -76,6 +79,76 @@ class CustomImageBuild(unittest.TestCase):
     def build(self, **options):
         (self.kit / 'kiloray.json').write_text(json.dumps({**self.recipe, **options}))
         return self.app.build_image_recipe(str(self.kit))
+
+    def digitalis_parent(self, **options):
+        self.docker.initial['Architecture'] = 'amd64'
+        self.docker.initial['RootFS']['Layers'] = [digitalis.BASE_LAYER, 'system', 'vendor']
+        self.base = dict(checked_profile('digitalis', image_id=self.docker.initial['Id']),
+                         reference=self.docker.base, gpu='host', gpu_node='/dev/dri/renderD129',
+                         overlay_sha256=digitalis.OVERLAY_SHA256)
+        self.base.update(options)
+        self.app._write_profiles({'base': self.base})
+
+    def test_digitalis_recipe_keeps_runtime_mounts_but_requires_fresh_probe(self):
+        self.digitalis_parent()
+        result = self.build(architecture='amd64', locale='zh-CN')
+        self.assertEqual(result['overlay_sha256'], digitalis.OVERLAY_SHA256)
+        self.assertEqual(result['gpu_node'], '/dev/dri/renderD129')
+        self.assertEqual(result['arm_translation'], 'digitalis')
+        self.assertNotIn('arm_translation_check', result)
+        self.assertFalse(result['validated'])
+        self.assertFalse(selectable_profile(result))
+        self.assertNotIn('gms_check', result)
+
+    def test_digitalis_recipe_does_not_trust_unmatched_overlay_layers_or_gpu_paths(self):
+        cases = [('wrong', digitalis.BASE_LAYER), (digitalis.OVERLAY_SHA256, 'other')]
+        for index, (digest, layer) in enumerate(cases):
+            with self.subTest(layer=layer):
+                self.digitalis_parent(overlay_sha256=digest)
+                self.docker.initial['RootFS']['Layers'][0] = layer
+                result = self.build(architecture='amd64', tag=f'kiloray/test:v{index}')
+                self.assertNotIn('overlay_sha256', result)
+                self.assertNotIn('gpu_node', result)
+        self.digitalis_parent(gpu_node='/dev/dri/renderD129/other')
+        result = self.build(architecture='amd64')
+        self.assertNotIn('gpu_node', result)
+        self.assertEqual(result['overlay_sha256'], digitalis.OVERLAY_SHA256)
+
+    def test_matching_overlay_cannot_replace_jni_or_gms_evidence(self):
+        self.digitalis_parent()
+        self.base['arm_translation_check']['image_id'] = 'sha256:' + '9' * 64
+        self.app._write_profiles({'base': self.base})
+        with self.assertRaisesRegex(Fault, '基础镜像'):
+            self.build(architecture='amd64')
+        self.assertFalse(self.docker.calls)
+        self.digitalis_parent(gms_bundle={'release': gms_bundle.X86_RELEASE},
+                              gms_check={'complete': True, 'missing': [], 'image_id': 'sha256:' + '9' * 64})
+        result = self.build(architecture='amd64')
+        self.assertNotIn('gms_bundle', result)
+        self.assertNotIn('gms_check', result)
+        self.assertNotIn('gms_system_apks', result)
+
+    def test_digitalis_gms_derivative_rechecks_new_image_before_preserving_packages(self):
+        from gms_image import check_catalog_image
+        from test_gms_image import Images
+        self.app.docker = self.docker = Images()
+        bundle = dict(release=gms_bundle.X86_RELEASE, sha256=gms_bundle.X86_SHA256,
+                      safety_center_sha256=gms_bundle.OVERLAY_HASH,
+                      clients=gms_bundle.CLIENT_RELEASE, clients_sha256=gms_bundle.CLIENT_SHA256)
+        self.digitalis_parent(imported=True, gms_bundle=bundle)
+        self.docker.initial['RootFS']['Layers'].append('gms')
+        parent = check_catalog_image(self.app, dict(name='base', reference=self.docker.base))
+        self.docker.calls.clear()
+        result = self.build(architecture='amd64', timezone='Asia/Shanghai')
+        self.assertEqual(result['gms_bundle'], bundle)
+        self.assertEqual(result['overlay_sha256'], digitalis.OVERLAY_SHA256)
+        self.assertEqual(result['gpu_node'], '/dev/dri/renderD129')
+        self.assertNotEqual(result['image_id'], parent['image_id'])
+        self.assertEqual(result['gms_check'], dict(parent, image_id=result['image_id']))
+        self.assertEqual(result['gms_system_apks']['image_id'], result['image_id'])
+        self.assertEqual([a[-1] for a in self.docker.calls if a[0] == 'create'], [result['image_id']])
+        self.assertFalse(selectable_profile(result))
+        self.assertNotIn('arm_translation_check', result)
 
     def test_pending_translation_cannot_be_used_as_a_recipe_base(self):
         base = dict(checked_profile('digitalis'), reference=self.docker.base)

@@ -21,8 +21,8 @@ EXCLUDE = {'.git', '.ssh', 'artifacts', 'node_modules', 'outputs', 'dist', 'stat
            'plugin-trust', 'private', 'kiloray-private', 'secrets', 'credentials', 'backups', 'uploads'}
 PRIVATE_SUFFIXES = {'.log', '.key', '.sqlite', '.sqlite3', '.sql', '.db', '.p12', '.pfx', '.keystore',
                     '.mobileprovision', '.jks', '.kplug', '.bak', '.har', '.ppk'}
-PUBLIC_DIRS = {'deploy', 'desktop', 'docs', 'native', 'plugin-sdk', 'plugin-standard', 'resources',
-               'server', 'tests', 'tools'}
+PUBLIC_DIRS = {'aosp', 'deploy', 'desktop', 'docs', 'native', 'plugin-sdk', 'plugin-standard', 'resources',
+               'server', 'server-rust', 'tests', 'tools'}
 SENSITIVE = re.compile(rb'-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----|kiloray1\.[A-Za-z0-9_-]{64,}|/Users[/][^/\s]{1,64}/|/var/folders[/][^/]+/|/private/tmp[/][^/\s]+/')
 
 def scan_content(name, data):

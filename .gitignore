@@ -33,3 +33,14 @@ uploads/
 *.ppk
 *.har
 .claude/settings.local.json
+
+# Private business workflows (keep local only, never publish to open-source repo)
+server/assets/kiloray-device-runner.apk
+server/cf_email_otp.py
+server/engagement_pool_api.py
+server/ios_workflow_api.py
+server/managed_workflow_engine.py
+tests/test_managed_workflow_engine.py
+desktop/src/components/WorkflowPoolDrawer.vue
+*keybox*.xml
+server-rust/target/
