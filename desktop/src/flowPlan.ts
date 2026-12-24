@@ -1,15 +1,4 @@
-import { composeCommand, profiles } from './flowCompose'
-import { storeCommand } from './flowStore'
-
-export const creatorApps = { tiktok:'TikTok', instagram:'Instagram', facebook:'Facebook' } as const
-export type CreatorApp = keyof typeof profiles
-export const creatorKinds = ['composeEntry','composeWait','composeTitle','composeText','composeCheck','storeFocus','storeFill'] as const
-export function isCreator(kind:Kind):kind is typeof creatorKinds[number] {
-  return creatorKinds.some(k=>k===kind)
-}
 export const actionNames = {
-  composeEntry:'进入创作页', composeWait:'等待编辑页', composeTitle:'填写图集标题', composeText:'填写并核对文案', composeCheck:'发布前核对',
-  storeFocus:'定位商店搜索框', storeFill:'填写应用名称',
   open:'打开应用', stop:'停止应用', home:'回到桌面', recent:'最近任务', back:'返回', notifications:'通知栏',
   tap:'点击控件', hold:'长按控件', point:'坐标点击', swipe:'上滑', down:'下滑', left:'左滑', right:'右滑',
   input:'输入文字', enter:'回车', delete:'退格', tab:'切换焦点',
@@ -25,7 +14,6 @@ export const groups: {title:string;kinds:Kind[]}[]=[
   {title:'应用与系统',kinds:['open','home','back','recent','battery']},
   {title:'控件与验证',kinds:['tap','wait','gone','assert','point']},
   {title:'输入与滑动',kinds:['input','swipe','down','left','right']},
-  {title:'创作与应用',kinds:[...creatorKinds]}
 ]
 export const conditions = {seen:'控件出现',absent:'控件未出现',contains:'屏幕包含文字',power:'电量至少'}
 export type Selector = Record<string,string|boolean>
@@ -37,7 +25,6 @@ function validSelector(selector:Selector) {
     ['text','resource_id','class_name','package','content_desc'].includes(key) && typeof value==='string')
 }
 export interface Action {
-  app?:CreatorApp
   id:string; kind:Kind; value:string; label?:string; selector?:Selector
   seconds:number; repeat:number; when:'always'|'seen'|'absent'; condition:string; guard?:Selector
   rule?:keyof typeof conditions|'app'; yes?:Action[]; no?:Action[]; x?:number; y?:number
@@ -59,8 +46,6 @@ export function action(kind:Kind,value=''):Action {
   if(kind==='branch') Object.assign(s,{rule:'seen',yes:[],no:[]})
   if(kind==='loop') Object.assign(s,{repeat:2,yes:[]})
   if(kind==='point') Object.assign(s,{x:50,y:50})
-  if(kind.startsWith('compose')) s.app='tiktok'
-  if(kind==='composeWait') s.seconds=60
   return s
 }
 export function newPlan(title='新流程'):Plan {
@@ -77,8 +62,6 @@ export function moveNode(from:Action[], index:number, to:Action[], position:numb
   return true
 }
 export function summary(s:Action){
-  if(s.app && isCreator(s.kind)) return [creatorApps[s.app],s.kind==='composeWait'?s.seconds+' 秒':s.value].filter(Boolean).join(' · ')
-  if(s.kind==='storeFocus') return 'Google Play'
   if(s.kind==='branch')return (s.rule==='app'?'前台应用是':conditions[s.rule||'seen'])+' · '+(s.label||s.value||'待设置')+(s.rule==='power'?'%':'')
   if(s.kind==='point') return s.x+'% , '+s.y+'%'
   if(s.kind==='loop')return s.repeat+' 次'
@@ -155,14 +138,6 @@ export function compile(plan:Plan, bindings?: ReadonlyMap<Action, string>) {
         log:'log('+text+')',battery:'log("电量 "+(await battery()).level+"%")',end:'return true'
       }
       let body=commands[s.kind]
-      if(isCreator(s.kind)){
-        if(s.repeat!==1||suffix) fail('需要人工核对，请移出循环并设为单次执行')
-        if(!['composeTitle','composeText','composeCheck','storeFill'].includes(s.kind)&&s.value!=='')fail('该节点不接受文字参数')
-        try {
-          if(s.kind==='storeFocus'||s.kind==='storeFill') body=storeCommand(s.kind,s.value,parameter)
-          else body=composeCommand(s.kind,s.app||'',s.value,s.seconds,parameter)
-        } catch(e) { return fail((e as Error).message) }
-      }
       if(!body) return fail('当前 Android 自动化不支持此动作')
       if(s.repeat>1) body='for (let i=0; i<'+s.repeat+'; i++) { '+body+' }'
       if(s.when!=='always'){

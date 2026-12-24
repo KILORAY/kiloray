@@ -34,10 +34,8 @@
 import { t } from '@/i18n'
 import {computed,ref} from 'vue'
 import { Plus, GripVertical, Play, GitFork, Repeat, House, MousePointer2, Clock, TextCursor, AppWindow, Battery, ArrowLeft, Square, ScanSearch } from 'lucide-vue-next'
-import {actionNames,conditions,creatorApps,isCreator,type Action,type Kind} from '@/flowPlan'
+import {actionNames,conditions,type Action,type Kind} from '@/flowPlan'
 function summary(s:Action){
-  if(s.app && isCreator(s.kind)) return [creatorApps[s.app],s.kind==='composeWait'?s.seconds+' '+t('秒'):s.kind==='composeCheck'?t(s.value):s.value].filter(Boolean).join(' · ')
-  if(s.kind==='storeFocus') return 'Google Play'
   if(s.kind==='branch')return t(s.rule==='app'?'前台应用是':conditions[s.rule||'seen'])+' · '+(s.label||s.value||t('待设置'))+(s.rule==='power'?'%':'')
   if(s.kind==='point')return s.x+'% , '+s.y+'%'
   if(s.kind==='loop')return t('重复 {count} 次',{count:s.repeat})
@@ -46,7 +44,6 @@ function summary(s:Action){
 }
 const icons:Partial<Record<Kind,typeof Play>>={
   branch:GitFork,loop:Repeat,home:House,tap:MousePointer2,hold:MousePointer2,wait:Clock,sleep:Clock,input:TextCursor,open:AppWindow,battery:Battery,back:ArrowLeft,end:Square,assert:ScanSearch,
-  composeEntry:AppWindow,composeWait:Clock,composeTitle:TextCursor,composeText:TextCursor,composeCheck:ScanSearch,storeFill:TextCursor,storeFocus:ScanSearch
 }
 type Handler=(steps:Action[],i:number)=>void
 const props=defineProps<{horizontal:boolean;steps:Action[];edit:Handler;insert:Handler;dropNode:Handler;begin:(e:DragEvent,steps:Action[],index:number)=>void}>()

@@ -80,34 +80,7 @@
               </select>
               <small>{{ $t('运行时只走符合条件的一侧，随后继续下方流程。留空的一侧会直接跳过。') }}</small>
             </div>
-            <template v-if="isCreator(current.kind)">
-              <label v-if="current.app" class="field">{{ $t('目标应用') }}
-                <select :aria-label="$t('目标应用')" v-model="current.app" :disabled="current.kind==='composeTitle'">
-                  <option v-for="(name,k) of creatorApps" :key="k" :value="k">{{ $t(name) }}</option>
-                </select>
-              </label>
-              <FlowMedia v-if="current.kind==='composeEntry' && current.app" :device="mediaDevice" :app="current.app"/>
-              <small v-else-if="current.kind==='composeWait'">{{ $t('请在倒计时内手动选好素材，进入填写文案的页面。') }}</small>
-              <label v-else-if="current.kind==='composeTitle'" class="field">{{ $t('图集标题') }}
-                <input v-model="current.value" :aria-label="$t('图集标题')" maxlength="80"/>
-              </label>
-              <label v-else-if="current.kind==='composeText'" class="field">{{ $t('文案') }}
-                <textarea rows="5" v-model="current.value" :aria-label="$t('文案')" maxlength="255"/>
-                <small>{{ current.value.length }} / 255 · {{ $t('已有其他文案时会停止') }}</small>
-              </label>
-              <label v-else-if="current.kind==='composeCheck'" class="field">{{ $t('预期可见范围') }}
-                <select :aria-label="$t('预期可见范围')" v-model="current.value">
-                  <option value="">{{ $t('手动核对') }}</option>
-                  <option v-for="item in visibilityOptions(current.value)" :key="item" :value="item">{{ $t(item) }}</option>
-                </select>
-                <small>{{ $t('只核对，不会更改受众或发布。') }}</small>
-              </label>
-              <label v-else-if="current.kind==='storeFill'" class="field">{{ $t('应用名称') }}
-                <input v-model="current.value" :aria-label="$t('应用名称')" maxlength="48" :placeholder="$t('例如 Google Maps')"/>
-              </label>
-              <small v-else-if="current.kind==='storeFocus'">{{ $t('在 Google Play 中寻找可用的搜索框。如需登录或确认条款，流程会停止。') }}</small>
-            </template>
-            <template v-else-if="['open','stop'].includes(current.kind)||current.rule==='app'">
+            <template v-if="['open','stop'].includes(current.kind)||current.rule==='app'">
               <button v-if="sample" @click="editApp(current)">{{ current.label||$t('选择试跑云机上的应用') }}</button>
               <input v-model="current.value" @input="current.label=undefined" :aria-label="$t('应用包名')" :placeholder="$t('输入包名，如 com.android.settings')"/>
             </template>
@@ -121,10 +94,10 @@
               <label>{{ $t('横向 %') }} <input type="number" v-model.number="current.x" min="0" max="100"/></label>
               <label>{{ $t('纵向 %') }} <input type="number" v-model.number="current.y" min="0" max="100"/></label>
             </div>
-            <label v-if="['sleep','wait','gone','composeWait'].includes(current.kind)">{{ current.kind==='sleep'?$t('等待秒数'):$t('超时秒数') }}
+            <label v-if="['sleep','wait','gone'].includes(current.kind)">{{ current.kind==='sleep'?$t('等待秒数'):$t('超时秒数') }}
               <input type="number" min=".1" max="60" step=".1" v-model.number="current.seconds" :aria-label="$t('等待秒数')"/>
             </label>
-            <label v-if="!['branch','end'].includes(current.kind) && !isCreator(current.kind)">{{ $t('重复次数') }}
+            <label v-if="!['branch','end'].includes(current.kind)">{{ $t('重复次数') }}
               <input type="number" min="1" max="20" v-model.number="current.repeat" :aria-label="$t('重复次数')"/>
             </label>
             <template v-if="!['branch','loop','end'].includes(current.kind)">
@@ -184,9 +157,6 @@ import { PackagePlus, CircleAlert, Check, Plus, Minus, X, GripVertical, Undo2, E
 import FlowLane from './FlowLane.vue'
 import FlowPluginExport from './FlowPluginExport.vue'
 import FlowTemplateMenu from './FlowTemplateMenu.vue'
-import FlowMedia from './FlowMedia.vue'
-import {creatorApps,isCreator} from '@/flowPlan'
-import {visibilityOptions} from '@/creatorFlows'
 import { action, actionNames, groups, flatten, moveNode, conditions, newPlan, compile, type Plan, type Action, type Kind, type Selector, type Target } from '@/flowPlan'
 import { devKey } from '@/deviceKey'
 import type {DeviceItem} from '@/types'
@@ -226,8 +196,6 @@ watch([plans,active],()=>{
 const keyOf=(d:DeviceItem)=>devKey(d)+'/'+(d.created||'')
 const group=(d:DeviceItem)=>store.groups.find(g=>g.id===(store.deviceGroups[devKey(d)]||'default'))?.name || ''
 const lookup=computed(()=>new Map(props.devices.map(d=>[keyOf(d),d])))
-const mediaDevice=computed(()=>plan.value.targets.length===1 ? lookup.value.get(plan.value.targets[0].key)
-  : !plan.value.targets.length || (props.sample && plan.value.targets.some(t=>t.key===keyOf(props.sample!))) ? props.sample : undefined)
 const filtered=computed(()=>props.devices.filter(d=>[d.name,d.db_id,props.host(d),group(d)].join(' ').toLowerCase().includes(query.value.trim().toLowerCase())))
 const missing=computed(()=>plan.value.targets.filter(t=>!lookup.value.has(t.key)).length)
 const describe=(target:Target)=>{
@@ -359,7 +327,7 @@ let appTarget:Action|undefined
 function editApp(s:Action){appTarget=s;closeEdit();emit('apps')}
 function add(kind:Kind,slot=destination.value){
   const s=action(kind)
-  append(s,slot,isCreator(kind) || (kind==='open' && !props.sample) || ['tap','point','hold','wait','gone','sleep','assert','input','log','branch','loop'].includes(kind))
+  append(s,slot,(kind==='open' && !props.sample) || ['tap','point','hold','wait','gone','sleep','assert','input','log','branch','loop'].includes(kind))
   if(props.sample && kind==='open') editApp(flatten(plan.value.steps).find(n=>n.id===s.id)!)
 }
 function picked(app:Launcher){

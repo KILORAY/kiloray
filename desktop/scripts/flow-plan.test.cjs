@@ -179,8 +179,8 @@ test('QuickJS and the Android adapter execute every general-purpose palette acti
     {...action('gone','不存在'),seconds:0.1},{...action('sleep'),seconds:0.1},
     action('log','完成'),action('end'),action('input','不应执行')
   ]
-  const {groups,flatten,creatorKinds}=load('flowPlan')
-  assert.deepEqual(new Set(flatten(p.steps).map(n=>n.kind)),new Set(groups.flatMap(g=>g.kinds).filter(k=>!creatorKinds.includes(k))))
+  const {groups,flatten}=load('flowPlan')
+  assert.deepEqual(new Set(flatten(p.steps).map(n=>n.kind)),new Set(groups.flatMap(g=>g.kinds)))
   const result=runAndroid(p)
   assert.equal(result.status,'done',JSON.stringify(result))
   assert.deepEqual(result.changes,[

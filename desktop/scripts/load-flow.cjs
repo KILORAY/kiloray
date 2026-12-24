@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const ts = require('typescript')
 const cache = new Map()
 function load(name) {
-  if (!/^(?:flow[A-Z]\w*|creatorFlows|proxyPaste)$/.test(name)) throw Error('Unexpected module ' + name)
+  if (!/^(?:flow[A-Z]\w*|proxyPaste)$/.test(name)) throw Error('Unexpected module ' + name)
   if (cache.has(name)) return cache.get(name)
   const source = fs.readFileSync(require.resolve('../src/' + name + '.ts'), 'utf8')
   const {outputText} = ts.transpileModule(source, {

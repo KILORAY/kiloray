@@ -112,5 +112,14 @@ export default {
   "分组名称已存在": ["群組名稱已存在", "Group name already in use", "同名のグループがあります", "이미 사용 중인 그룹 이름", "Ya existe este grupo", "O grupo já existe"],
   "配对失败，请检查配对码与主机连接": ["配對失敗，請檢查配對碼與主機連接", "Pairing failed. Check the code and connection.", "コードと接続を確認してください。", "코드와 연결을 확인하세요.", "Revisa el código y la conexión.", "Confira o código e a conexão."],
   "无法打开 GitHub 下载链接": ["無法開啟 GitHub 下載連結", "Could not open the GitHub download link", "GitHub のダウンロードリンクを開けませんでした", "GitHub 다운로드 링크를 열 수 없습니다", "No se pudo abrir el enlace de descarga de GitHub", "Não foi possível abrir o link de download do GitHub"],
-  "保存失败，请重试": ["儲存失敗，請重試", "Save failed. Try again.", "もう一度保存してください。", "다시 저장해 보세요.", "No se guardó. Inténtalo de nuevo.", "Falha ao salvar. Tente novamente."]
+  "保存失败，请重试": ["儲存失敗，請重試", "Save failed. Try again.", "もう一度保存してください。", "다시 저장해 보세요.", "No se guardó. Inténtalo de nuevo.", "Falha ao salvar. Tente novamente."],
+  "按分组筛选": ["依群組篩選", "Filter by group", "グループで絞り込む", "그룹별 필터", "Filtrar por grupo", "Filtrar por grupo"],
+  "搜索名称、协议、分组或地址": ["搜索名称、协议、分组或地址","搜索名称、协议、分组或地址","搜索名称、协议、分组或地址","搜索名称、协议、分组或地址","搜索名称、协议、分组或地址","搜索名称、协议、分组或地址"],
+  "未分组": ["未分組", "Ungrouped", "未分類", "그룹 없음", "Sin grupo", "Sem grupo"],
+  "分组": ["群組", "Group", "グループ", "그룹", "Grupo", "Grupo"],
+  "自定义分组（可选）": ["自定义分组（可选）","自定义分组（可选）","自定义分组（可选）","自定义分组（可选）","自定义分组（可选）","自定义分组（可选）"],
+  "从文件解析 (.txt/.csv/.json)": ["从文件解析 (.txt/.csv/.json)","从文件解析 (.txt/.csv/.json)","从文件解析 (.txt/.csv/.json)","从文件解析 (.txt/.csv/.json)","从文件解析 (.txt/.csv/.json)","从文件解析 (.txt/.csv/.json)"],
+  "导入到分组（可自定义，留空为未分组）": ["导入到分组（可自定义，留空为未分组）","导入到分组（可自定义，留空为未分组）","导入到分组（可自定义，留空为未分组）","导入到分组（可自定义，留空为未分组）","导入到分组（可自定义，留空为未分组）","导入到分组（可自定义，留空为未分组）"],
+  "代理地址（支持直接粘贴或选择文件自动解析）": ["代理地址（支持直接粘贴或选择文件自动解析）","代理地址（支持直接粘贴或选择文件自动解析）","代理地址（支持直接粘贴或选择文件自动解析）","代理地址（支持直接粘贴或选择文件自动解析）","代理地址（支持直接粘贴或选择文件自动解析）","代理地址（支持直接粘贴或选择文件自动解析）"],
+  "已从文件解析 {n} 条代理，点击「解析并导入」保存": ["已从文件解析 {n} 条代理，点击「解析并导入」保存","已从文件解析 {n} 条代理，点击「解析并导入」保存","已从文件解析 {n} 条代理，点击「解析并导入」保存","已从文件解析 {n} 条代理，点击「解析并导入」保存","已从文件解析 {n} 条代理，点击「解析并导入」保存","已从文件解析 {n} 条代理，点击「解析并导入」保存"],
 }

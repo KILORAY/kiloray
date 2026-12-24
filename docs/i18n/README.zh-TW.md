@@ -12,7 +12,7 @@
   <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
 
-<p align="center">在自己的 Linux 主機上執行雲端手機。透過同一套桌面應用程式管理裝置、鏡像顯示螢幕，並在多台裝置上執行工作流程。</p>
+<p align="center">在自己的 Linux 主機上執行 Android 雲端手機。使用 macOS 或 Windows 用戶端集中管理多台主機、即時投影並同步觸控。</p>
 
 <p align="center">
   <a href="https://o0o0o0o0o0o0.xyz/">官方網站</a> ·
@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.3**　主要支援 Android，iOS 支援仍在實驗階段。
+**[KILORAY 1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)**　主要支援 Android，iOS 支援仍在實驗階段。
 
-現在可以批次調整執行中 Android 雲端手機的 CPU 與記憶體。本版新增四種執行模式，支援串流安裝應用程式，投影中斷時也會自動嘗試重新連線。
+Android 和 iOS 雲端手機現在分頁顯示。您可以在「任務中心」追蹤批次建立 Android 裝置的進度。同步觸控時，只需開啟主控 Android 裝置的投影視窗。
 
 **商務合作**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -45,7 +45,7 @@
 | 裝置 | ReDroid、自訂映像檔、複製、備份、螢幕鏡像與輸入控制 | iDroid 容器、螢幕鏡像、關機狀態下的快照與複製。快照不含執行時的記憶體內容。H.264 串流需要支援 libx264 的 FFmpeg |
 | 自動化 | 視覺化節點、選取畫面元件、JavaScript 與已簽署的外掛程式 | 相容的指令碼與外掛程式可按座標點選、滑動、操作部分系統按鍵及偵測畫面變化。目前尚未支援元件樹與視覺化工作流程 |
 
-首次安裝時，安裝程式預設會準備 Android 16。在 x86_64 主機上，可試用 Android 16 的 ARM64 應用程式轉譯功能。相容性取決於應用程式與映像檔。這項轉譯功能無法提供 iOS 執行環境。如需使用 iOS，請先確認 [iOS 主機需求](../../deploy/linux/README.md#ios-实验性容器)。
+首次安裝時，安裝程式預設會準備 Android 16。在 x86_64 主機上，可試用 Android 16 的 ARM64 應用程式轉譯功能。相容性取決於應用程式與映像檔。這項轉譯功能無法提供 iOS 執行環境。如需使用 iOS，請先確認 [iOS 主機需求](../../deploy/linux/README.md#ios-实验性容器)。 iOS 的實驗性共用底盤模式暫不支援快照和複製。
 
 ## 快速部署
 
@@ -58,7 +58,7 @@
 | 檔案 | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | 適用於搭載 Apple 晶片的 Mac。桌面版採用臨時簽章，尚未通過 Apple 公證 |
-| `KILORAY-1.0.3-win-x64-setup.exe` | Windows x64 桌面版安裝程式。此安裝程式尚未簽署，請先核對 SHA-256，再開啟安裝精靈 |
+| `KILORAY-1.0.4-win-x64-setup.exe` | Windows x64 桌面版安裝程式。此安裝程式尚未簽署，請先核對 SHA-256，再開啟安裝精靈 |
 | `kiloray-linux.run` | 支援 x86_64 與 ARM64 的 Linux 安裝程式，可線上安裝或複製到主機手動安裝 |
 | `KILORAY-source.tar.gz` | 供本機開發使用的原始碼與 SDK。自行打包時可參閱 [Windows 建置說明](../../desktop/README.md#可选的-windows-构建) |
 
@@ -72,7 +72,7 @@
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-使用 root 登入時可省略 `sudo`。僅檢查環境時，在指令末尾加上 `--check`。手動安裝請從 GitHub 下載 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256)。
+使用 root 登入時可省略 `sudo`。僅檢查環境時，在指令末尾加上 `--check`。手動安裝請從 GitHub 下載 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run.sha256)。
 
 <details>
 <summary>手動驗證與安裝</summary>

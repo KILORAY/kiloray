@@ -70,18 +70,6 @@ test('nested actions include every grant but no targets or local text in the pac
   assert.deepEqual(events,['org.example.demo',text,text])
 })
 
-test('creator and store fields contain only parameters, never the draft or search text', async () => {
-  for (const kind of ['composeTitle','composeText','storeFill']) {
-    const field = kind + '1'
-    const draft = flowPlugin({...request,flow:flow(action(kind,'Confidential'))})
-    assert.deepEqual(draft.manifest.permissions,['input.text','input.touch','screen.read'])
-    assert.doesNotMatch(JSON.stringify({manifest:draft.manifest,source:draft.source}), /Confidential/)
-    assert.equal(draft.manifest.inputs[field].default,'')
-    assert.equal(draft.trial[field],'Confidential')
-    await assert.rejects(execute(draft,{[field]:''},{}),new RegExp(field))
-  }
-})
-
 test('reject unknown code, malformed metadata, leaked private keys and excessive budgets', () => {
   const invalid = JSON.parse(sample)
   invalid.steps[0].source = 'return false'

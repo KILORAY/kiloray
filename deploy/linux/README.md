@@ -24,7 +24,7 @@ s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILOR
 
 以 root 运行时省略 sudo。在命令最后追加 `--check` 可以先验证环境。首次安装可交互选择局域网地址，或在末尾传入 `--host` 和主机地址。省略地址并直接回车将只启用本机服务。配置好主机地址后执行 `sudo kiloray pair` 查看配对码。升级前请暂停正在运行的任务。
 
-手动安装时，从同一版本下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256)，再按[首次安装](#首次安装)核对并运行。
+手动安装时，从同一版本下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run.sha256)，再按[首次安装](#首次安装)核对并运行。
 
 ## 生成安装包
 
@@ -33,7 +33,7 @@ s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILOR
 ```sh
 python3 -B -m unittest deploy.linux.test_bootstrap deploy.linux.test_installer deploy.linux.test_plugin_cli
 python3 -B deploy/linux/package.py
-bash deploy/linux/bootstrap.sh --build v1.0.3
+bash deploy/linux/bootstrap.sh --build v1.0.4
 ```
 
 发布时将版本标签替换为所用的 Release 标签。将 `desktop/artifacts/linux/` 下的 `bootstrap.sh`、`kiloray-linux.run` 和 `kiloray-linux.run.sha256` 一起上传至同一个 GitHub Release。

@@ -12,7 +12,7 @@
   <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
 
-<p align="center">自前の Linux ホストでクラウド端末を運用できます。端末の管理、画面のミラーリング、複数端末でのワークフロー実行を、1 つのデスクトップアプリから行えます。</p>
+<p align="center">自前の Linux サーバーで Android クラウド端末を運用できます。macOS または Windows から複数のホストを一元管理し、画面のミラーリングやタッチ操作の同期ができます。</p>
 
 <p align="center">
   <a href="https://o0o0o0o0o0o0.xyz/">公式サイト</a> ·
@@ -22,9 +22,9 @@
   <a href="https://github.com/KILORAY/kiloray/releases/latest">GitHub Release</a>
 </p>
 
-**KILORAY 1.0.3**　主な対応プラットフォームは Android です。iOS への対応は実験段階です。
+**[KILORAY 1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)**　主な対応プラットフォームは Android です。iOS への対応は実験段階です。
 
-稼働中の複数の Android 端末の CPU とメモリを一括で変更できるようになりました。4 種類の動作モード、アプリのストリーミングインストール、画面転送が途切れた際の自動再接続にも対応しました。
+Android と iOS の端末をタブで切り替えられます。Android 端末の一括作成の進捗は「タスクセンター」で確認できます。複数の Android 端末でタッチ操作を同期する際は、親端末の画面だけを開けば操作できます。
 
 **法人のお問い合わせ・提携のご相談**　Telegram [@KilorayQAQ](https://t.me/KilorayQAQ)
 
@@ -45,7 +45,7 @@
 | 端末と画面配信 | ReDroid、カスタムイメージ、クローン、バックアップ、画面配信、入力操作。 | iDroid コンテナ、画面配信、電源を切った状態でのスナップショット、クローン。スナップショットには実行時のメモリは含まれません。H.264 配信には libx264 対応の FFmpeg が必要です。 |
 | 自動化 | ビジュアルワークフロー、画面上の UI 要素の選択、JavaScript、署名済みプラグイン。 | 対応するスクリプトやプラグインで、座標指定のタップ、スワイプ、一部のシステムキーの送信、画面の変化の検出ができます。UI ツリーとビジュアルワークフローには未対応です。 |
 
-初回インストールでは、既定で Android 16 が用意されます。x86_64 ホストの Android 16 では、ARM64 アプリのバイナリ変換を試せます。互換性はアプリとイメージに依存します。変換の対象は Android アプリに限られます。iOS を使う場合は、先に [iOS のホスト要件](../../deploy/linux/README.md#ios-实验性容器)を確認してください。
+初回インストールでは、既定で Android 16 が用意されます。x86_64 ホストの Android 16 では、ARM64 アプリのバイナリ変換を試せます。互換性はアプリとイメージに依存します。変換の対象は Android アプリに限られます。iOS を使う場合は、先に [iOS のホスト要件](../../deploy/linux/README.md#ios-实验性容器)を確認してください。 iOS の実験的な共有ストレージモードでは、スナップショットとクローンは利用できません。
 
 ## クイックスタート
 
@@ -58,7 +58,7 @@ Ubuntu 24.04 の専用ホストを推奨します。root 権限、systemd、Dock
 | ファイル | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | Apple シリコン搭載 Mac 用のデスクトップアプリ。アドホック署名済みですが、Apple の公証は受けていません。 |
-| `KILORAY-1.0.3-win-x64-setup.exe` | Windows x64 用のデスクトップアプリのインストーラー。未署名です。実行する前に SHA-256 を照合してください。 |
+| `KILORAY-1.0.4-win-x64-setup.exe` | Windows x64 用のデスクトップアプリのインストーラー。未署名です。実行する前に SHA-256 を照合してください。 |
 | `kiloray-linux.run` | x86_64 と ARM64 に対応した Linux 用インストーラー。オンラインで実行するか、対象ホストにコピーして手動で実行します。 |
 | `KILORAY-source.tar.gz` | ローカル開発用のソースコードと SDK。自分でビルドする場合は [Windows 版のビルド手順](../../desktop/README.md#可选的-windows-构建)を参照してください。 |
 
@@ -72,7 +72,7 @@ Ubuntu 24.04 の専用ホストを推奨します。root 権限、systemd、Dock
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-root の場合は `sudo` を省略します。環境の確認だけを行う場合は末尾に `--check` を追加します。手動でインストールする場合は GitHub から [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) と [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256) をダウンロードしてください。
+root の場合は `sudo` を省略します。環境の確認だけを行う場合は末尾に `--check` を追加します。手動でインストールする場合は GitHub から [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run) と [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run.sha256) をダウンロードしてください。
 
 <details>
 <summary>手動で検証してインストールする</summary>

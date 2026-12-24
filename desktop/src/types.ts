@@ -53,6 +53,7 @@ export interface ProxyNode {
   password?: string
   group?: string
   extra?: Record<string, any>
+  group?: string
   latencyMs?: number | null
 }
 
@@ -219,6 +220,7 @@ declare global {
       pickFile(opts?: { multi?: boolean; filters?: Array<{ name: string; extensions: string[] }> }): Promise<Array<{ path: string; name: string; size: number }>>
       readFileBase64(filePath: string): Promise<string>
       saveBuffer(defaultName: string, base64: string): Promise<{ saved: boolean; path?: string }>
+      onSetSyncFollowers?(cb: (followers: Array<{ key: string; hostIp: string; port: number; dbId: string; name: string; width: number; height: number; osType?: string }>) => void): () => void
       readLocalClipboard(): Promise<string>
       writeLocalClipboard(text: string): Promise<void>
       localServices(action: 'status' | 'start' | 'restart'): Promise<LocalServices>

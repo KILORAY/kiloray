@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'server'))
 from project_layout import source_path
 from runtime_identity import COMPONENT_FILES
 import digitalis
-RELEASE = '1.0.3'
+RELEASE = '1.0.4'
 SCRCPY = '7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0'
 WS_ARCHIVE = 'bc7bd97fb06c7ab1c8f9e7150f39d481813f1b81511f33fa93bc9707a4fd3a69'
 HEADER = r'''#!/bin/bash
