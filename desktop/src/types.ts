@@ -51,7 +51,6 @@ export interface ProxyNode {
   port: number
   username?: string
   password?: string
-  group?: string
   extra?: Record<string, any>
   group?: string
   latencyMs?: number | null
