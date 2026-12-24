@@ -231,7 +231,7 @@ const iosDeviceOptions = [
   { id: 'iPhone16,2', label: 'iPhone 15 Pro Max' }
 ]
 const iosForm = reactive({
-  device: 'iPhone15,4',
+  device: 'iPhone14,7',
   memory: 6144,
   cpus: '' as string | number,
   refresh: 30,

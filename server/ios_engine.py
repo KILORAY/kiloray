@@ -22,6 +22,7 @@ from host_resources import container_resource_flags
 
 IOS_IMAGE_DEFAULT = 'ghcr.io/tiann/idroid:latest'
 IOS_FIRMWARE_VOLUME_DEFAULT = 'kiloray-ios-firmware'
+IOS_FIRMWARE_DEVICE_DEFAULT = 'iPhone14,7'
 _FFMPEG_H264_CACHE = None
 IOS_DEVICES = (
     'iPhone14,7',  # iPhone 14
@@ -420,10 +421,16 @@ class IosPlatform:
             raise Fault('Invalid iOS instance name', 400)
         device = str(body.get('device') or '').strip()
         if not device:
-            seed = int(hashlib.sha256(os.urandom(16)).hexdigest()[:8], 16)
-            device = IOS_DEVICES[seed % len(IOS_DEVICES)]
+            device = IOS_FIRMWARE_DEVICE_DEFAULT
         elif not re.fullmatch(r'iPhone\d{1,2},\d{1,2}', device):
             raise Fault('Invalid iOS device identifier', 400)
+        fw_device = str(
+            body.get('firmware_device')
+            or os.environ.get('KILORAY_IOS_FIRMWARE_DEVICE')
+            or IOS_FIRMWARE_DEVICE_DEFAULT
+        ).strip()
+        if not re.fullmatch(r'iPhone\d{1,2},\d{1,2}', fw_device):
+            raise Fault('Invalid iOS firmware_device identifier', 400)
         image = str(body.get('image') or IOS_IMAGE_DEFAULT).strip()
         if not re.fullmatch(r'[A-Za-z0-9_.:/@-]{1,255}', image):
             raise Fault('Invalid iOS container image reference', 400)
@@ -479,7 +486,8 @@ class IosPlatform:
                 '--mount', data_mount,
                 *extra_mounts,
                 '-e', 'IDROID_DATA=/data',
-                '-e', f'IDROID_DEVICE={device}',
+                '-e', f'IDROID_DEVICE={fw_device}',
+                '-e', f'KILORAY_IOS_PROFILE_DEVICE={device}',
                 '-e', 'IDROID_WEB_PORT=8080',
                 '-e', f'IDROID_REFRESH={refresh}',
                 '-e', 'IDROID_ARGS=--phone-display 780x1688@2 --no-frame-pace --tweaks',
