@@ -6,11 +6,11 @@ const path = require('node:path')
 async function openPhoneWindow(opts, {
   mainWindow, phoneWindows, assignGroup, detachWindow, appUrl, iconPath, protectLocalWindow
 }) {
-  const { hostIp, port = 18182, dbId, name = dbId, width = 480, height = 854, syncTargets } = opts
+  const { hostIp, port = 18182, dbId, name = dbId, width = 480, height = 854, syncTargets, syncFollowers } = opts
   const key = [hostIp, ...(Number(port) === 18182 ? [] : [port]), dbId].join(':')
   const existing = phoneWindows.get(key)
   if (existing && !existing.isDestroyed()) {
-    assignGroup(existing, syncTargets)
+    assignGroup(existing, syncTargets, syncFollowers)
     if (existing.webContents.isCrashed()) existing.webContents.reload()
     revealPhoneWindow(existing, opts.preset)
     return { opened: true, reused: true }
@@ -52,10 +52,11 @@ async function openPhoneWindow(opts, {
     width: String(video.width),
     height: String(video.height)
   })
+  if (opts.osType === 'ios' || opts.osType === 'android') params.set('osType', opts.osType)
   win.on('page-title-updated', event => event.preventDefault())
   protectLocalWindow(win)
   phoneWindows.set(key, win)
-  assignGroup(win, syncTargets)
+  assignGroup(win, syncTargets, syncFollowers)
   win.on('closed', () => { detachWindow(win); if (phoneWindows.get(key) === win) phoneWindows.delete(key) })
   try {
     await win.loadURL(appUrl(`/phone?${params.toString()}`))

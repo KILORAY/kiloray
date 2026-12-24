@@ -30,12 +30,10 @@ function permissions(steps: Action[]): PluginPermission[] {
       case 'home': case 'back': case 'recent': out.add('input.key'); break
       case 'input': out.add('input.text'); break
       case 'point': case 'swipe': case 'down': case 'left': case 'right': out.add('input.touch'); break
-      case 'gone': case 'wait': case 'assert': case 'composeCheck': case 'composeWait':
+      case 'gone': case 'wait': case 'assert':
         out.add('screen.read'); break
-      case 'tap': case 'composeEntry': case 'storeFocus':
+      case 'tap':
         out.add('screen.read').add('input.touch'); break
-      case 'composeText': case 'composeTitle': case 'storeFill':
-        out.add('screen.read').add('input.touch').add('input.text'); break
       case 'sleep': case 'loop': case 'log': case 'end': break
       default: throw Error('当前 Android 自动化不支持此动作')
     }
@@ -66,12 +64,6 @@ function budget(steps: Action[]) {
       case 'end': count = 0; break
       case 'sleep': case 'wait': ms = Math.round(s.seconds * 1000); break
       case 'gone': ms = Math.round(s.seconds * 1000); count = 1 + Math.ceil(ms / 250) * 2; break
-      case 'composeWait': ms = Math.round(s.seconds * 1000); count = 2 + Math.ceil(ms / 700) * 2; break
-      case 'composeEntry': count = 9; ms = 1350; break
-      case 'composeTitle': case 'composeText': count = 8; ms = 700; break
-      case 'composeCheck': count = 2; break
-      case 'storeFocus': count = 8; ms = 1100; break
-      case 'storeFill': count = 7; ms = 650; break
     }
     calls += 2 + (s.when === 'always' ? count * s.repeat : 1 + Math.max(1, count * s.repeat))
     wait += ms * s.repeat
@@ -81,11 +73,11 @@ function budget(steps: Action[]) {
 
 function field(s: Action) {
   if (s.kind === 'branch' && s.rule === 'power') return 'power'
-  if (s.kind === 'input' || s.kind === 'composeTitle' || s.kind === 'composeText' || s.kind === 'storeFill') return s.kind
+  if (s.kind === 'input') return s.kind
   return undefined
 }
 
-const names = { power:'最低电量', input:'输入文字', composeTitle:'图集标题', composeText:'文案', storeFill:'应用名称' } as const
+const names = { power:'最低电量', input:'输入文字' } as const
 
 // Validate the entire parameter set before any step can modify a device.
 function guard(kind: keyof typeof names, key: string) {
@@ -93,11 +85,8 @@ function guard(kind: keyof typeof names, key: string) {
   const valid: Record<keyof typeof names, string> = {
     power: 'Number.isInteger(v) && v>=0 && v<=100',
     input: 'v.trim() && [...v].length<=2000',
-    composeTitle: String.raw`v.trim() && v.length<=80 && !/[\x00-\x1f\u2028\u2029]/.test(v)`,
-    composeText: String.raw`v.trim() && v.length<256 && !/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v)`,
-    storeFill: String.raw`/^[A-Za-z0-9\u3400-\u9fff][A-Za-z0-9\u3400-\u9fff +\-]{0,47}$/.test(v) && /[A-Za-z\u3400-\u9fff]/.test(v) && !/\d{6}/.test(v.replace(/[ +-]/g,'')) && !/^(?:search (?:for )?apps (?:&|and) games|搜索应用和游戏|搜索应用与游戏|搜尋應用程式和遊戲|搜尋應用程式與遊戲)$/i.test(v)`
   }
-  return '{const v=' + ref + (kind === 'storeFill' ? '.replace(/^ +| +$/g, "")' : '') +
+  return '{const v=' + ref +
     ';check(' + valid[kind] + ', "请检查参数 ' + key + '")}\n'
 }
 

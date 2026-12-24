@@ -130,6 +130,14 @@ def make_server(app, address=('127.0.0.1', 18192), token=None):
                 return app.ios.action(path.rsplit('/', 1)[1], body.get('ids') or body.get('db_ids'))
             if path == '/ios_api/v1/clone' and not get:
                 return app.ios.clone(body)
+            if path == '/ios_api/v1/install_ipa' and not get:
+                return app.ios.install_ipa(body)
+            if path == '/ios_api/v1/reset' and not get:
+                return app.ios.reset(body)
+            if path == '/ios_api/v1/disk/reclaim' and not get:
+                return app.ios.reclaim_disk()
+            if path == '/container_api/v1/disk/reclaim' and not get:
+                return app.reclaim_disk()
             if path == '/ios_api/v1/snapshots' and get:
                 qs = parse_qs(urlsplit(self.path).query)
                 return app.ios.list_snapshots(qs.get('id', [None])[0])
@@ -265,7 +273,7 @@ def make_server(app, address=('127.0.0.1', 18192), token=None):
 
 
 def recovery_loop(app, stop):
-    while not stop.wait(6):
+    while not stop.wait(12):
         try:
             app.recover_exited()
         except (Fault, OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:

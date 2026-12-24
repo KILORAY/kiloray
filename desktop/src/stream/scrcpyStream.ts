@@ -7,6 +7,8 @@ import { NextFrameLatency, type LatencySummary } from './streamPolicy'
 
 export interface StreamStats {
   connected: boolean
+  touchConnected: boolean
+  touchReconnecting: boolean
   audioConnected: boolean
   muted: boolean
   width: number
@@ -152,9 +154,15 @@ export class ScrcpyPlayer {
   private latency = new NextFrameLatency()
   private framesInWindow = 0
   private fpsTimer: number | null = null
+  private touchTarget: { hostIp: string; touchPort: number } | null = null
+  private touchReconnectTimer: number | null = null
+  private touchReconnectAttempts = 0
+  private disposed = false
   private onStats: (s: StreamStats) => void
   private stats: StreamStats = {
     connected: false,
+    touchConnected: false,
+    touchReconnecting: false,
     audioConnected: false,
     muted: false,
     width: 480,
@@ -173,7 +181,11 @@ export class ScrcpyPlayer {
 
   connect(hostIp: string, videoPort: number, touchPort?: number, audioPort?: number, preview = false, maxSize?: number) {
     this.disconnect()
+    this.disposed = false
     this.stats.error = null
+    this.stats.touchConnected = false
+    this.stats.touchReconnecting = false
+    this.touchReconnectAttempts = 0
     this.stats.fps = this.framesInWindow = this.stats.packets = 0
     this.emit()
     this.gotMeta = false
@@ -219,8 +231,8 @@ export class ScrcpyPlayer {
     }
 
     if (touchPort) {
-      this.touchWs = new WebSocket(streamUrl(hostIp, touchPort))
-      this.touchWs.binaryType = 'arraybuffer'
+      this.touchTarget = { hostIp, touchPort }
+      this.connectTouch(hostIp, touchPort)
     }
 
     if (audioPort && audioPort > 0 && typeof AudioDecoder !== 'undefined') {
@@ -418,8 +430,56 @@ export class ScrcpyPlayer {
     }
   }
 
+  private connectTouch(hostIp: string, touchPort: number) {
+    if (this.touchReconnectTimer !== null) {
+      clearTimeout(this.touchReconnectTimer)
+      this.touchReconnectTimer = null
+    }
+    if (this.touchWs) {
+      this.touchWs.onopen = this.touchWs.onclose = this.touchWs.onerror = this.touchWs.onmessage = null
+      try { this.touchWs.close() } catch { /* ignore */ }
+      this.touchWs = null
+    }
+    const ws = new WebSocket(streamUrl(hostIp, touchPort))
+    ws.binaryType = 'arraybuffer'
+    this.touchWs = ws
+    ws.onopen = () => {
+      if (this.touchWs !== ws || this.disposed) return
+      this.touchReconnectAttempts = 0
+      this.stats.touchConnected = true
+      this.stats.touchReconnecting = false
+      this.emit()
+    }
+    ws.onerror = () => {
+      if (this.touchWs !== ws || this.disposed) return
+      this.stats.touchConnected = false
+      this.emit()
+    }
+    ws.onclose = () => {
+      if (this.touchWs !== ws) return
+      this.touchWs = null
+      this.stats.touchConnected = false
+      if (!this.disposed && this.touchTarget && this.videoWs && this.videoWs.readyState === WebSocket.OPEN && this.touchReconnectAttempts < 5) {
+        const delayMs = Math.min(5000, 1000 * Math.pow(2, this.touchReconnectAttempts))
+        this.touchReconnectAttempts += 1
+        this.stats.touchReconnecting = true
+        this.emit()
+        const { hostIp: h, touchPort: p } = this.touchTarget
+        this.touchReconnectTimer = window.setTimeout(() => {
+          this.touchReconnectTimer = null
+          if (!this.disposed && this.touchTarget && this.videoWs && this.videoWs.readyState === WebSocket.OPEN) {
+            this.connectTouch(h, p)
+          }
+        }, delayMs)
+        return
+      }
+      this.stats.touchReconnecting = false
+      this.emit()
+    }
+  }
+
   sendControl(packet: Uint8Array) {
-    if (this.touchWs && this.touchWs.readyState === WebSocket.OPEN) {
+    if (this.stats.touchConnected && this.touchWs && this.touchWs.readyState === WebSocket.OPEN) {
       this.touchWs.send(packet)
       if (this.stats.connected && packet.length === 32 && packet[0] === 2 && packet[1] === 0) this.latency.down()
       return true
@@ -436,8 +496,15 @@ export class ScrcpyPlayer {
   }
 
   disconnect() {
+    this.disposed = true
+    this.touchTarget = null
+    this.touchReconnectAttempts = 0
+    if (this.touchReconnectTimer !== null) {
+      clearTimeout(this.touchReconnectTimer)
+      this.touchReconnectTimer = null
+    }
     this.latency.reset()
-    this.stats.connected = this.stats.audioConnected = false
+    this.stats.connected = this.stats.touchConnected = this.stats.touchReconnecting = this.stats.audioConnected = false
     for (const socket of [this.videoWs, this.audioWs, this.touchWs]) {
       if (socket) socket.onmessage = socket.onclose = socket.onopen = socket.onerror = null
     }

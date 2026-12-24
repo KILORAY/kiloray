@@ -23,7 +23,7 @@
   <a href="https://o0o0o0o0o0o0.xyz/images">镜像市场</a>
 </p>
 
-**[KILORAY 1.0.3](https://github.com/KILORAY/kiloray/releases/tag/v1.0.3)**　运行中的 Android 云机可以批量调整 CPU 和内存，新增四种运行策略、应用流式安装和投屏断线重连。
+**[KILORAY 1.0.4](https://github.com/KILORAY/kiloray/releases/tag/v1.0.4)**　Android 和 iOS 现在可在「云机管理」中分页切换。打开右上角的任务中心查看建机进度，按 ⌘K 或 Ctrl+K 直接查找并打开运行中的云机。
 
 [本次更新与下一步计划](https://github.com/KILORAY/kiloray/blob/main/docs/CHANGELOG.md) · [快速部署](#快速部署)
 
@@ -57,7 +57,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | `KILORAY-macOS-arm64.zip` | 适用于 Apple 芯片 Mac 的桌面客户端，使用临时签名，尚未经过 Apple 公证 |
-| `KILORAY-1.0.3-win-x64-setup.exe` | Windows x64 桌面安装程序。安装程序未签名，请先核对 SHA-256，再打开安装向导 |
+| `KILORAY-1.0.4-win-x64-setup.exe` | Windows x64 桌面安装程序。安装程序未签名，请先核对 SHA-256，再打开安装向导 |
 | `kiloray-linux.run` | Linux 安装器，支持 x86_64 和 ARM64，可直接在线安装 |
 | `KILORAY-source.tar.gz` | 本地开发用的源码与 SDK。自行打包可参考 [Windows 构建说明](https://github.com/KILORAY/kiloray/blob/main/desktop/README.md#可选的-windows-构建) |
 
@@ -71,7 +71,7 @@
 s=$(curl -qfsSL --proto '=https' --proto-redir '=https' https://github.com/KILORAY/kiloray/releases/latest/download/bootstrap.sh) && sudo bash -c "$s" --
 ```
 
-已登录 root 时省略 `sudo`。只检查环境时，在命令末尾追加 `--check`。手动安装请从 GitHub 下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.3/kiloray-linux.run.sha256)。
+已登录 root 时省略 `sudo`。只检查环境时，在命令末尾追加 `--check`。手动安装请从 GitHub 下载 [`kiloray-linux.run`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run) 和 [`kiloray-linux.run.sha256`](https://github.com/KILORAY/kiloray/releases/download/v1.0.4/kiloray-linux.run.sha256)。
 
 <details>
 <summary>手动校验和安装</summary>
@@ -97,10 +97,16 @@ sudo kiloray pair
 ### 3. 配对，创建并验收第一台设备
 
 1. 打开「主机管理 → 扫描」，在目标主机旁点「配对」。跨网段或使用域名时选「添加主机 → 公网配对」。粘贴整行配对码，点「配对」，确认主机在线。
-2. 打开「云机管理 → 新建」，选择主机和已经准备好的 Android 镜像，数量先填 1。点击「创建云机」，等待设备启动。
+2. 打开「云机管理 → Android → 新建」，选择主机和已经准备好的 Android 镜像，数量先填 1。点击「创建云机」，等待设备启动。
 3. 打开独立窗口，进入系统设置、滚动列表并返回桌面。关闭窗口再打开，确认能恢复画面和触控。完成单台验收后再增加数量。
 
 默认管理和投屏使用 TCP 17443。UDP 7678 仅用于同网段发现。无需将内部 API 和 ADB 端口开放到公网。详见[配对与网络](https://github.com/KILORAY/kiloray/blob/main/deploy/linux/README.md#配对与网络)。
+
+### 4. 管理多台云机
+
+- 在「云机管理」上方切换 Android 和 iOS。两个分页分别记住视图和卡片宽度。iOS 的共享底盘模式暂不支持快照和克隆。
+- 通过右上角「任务中心」查看每批 Android 云机的创建进度。遇到连接中断，先核对已有设备，再对原批次点「重试」。
+- 在「代理管理」里选择「批量导入」，从 TXT、CSV 或 JSON 读取节点。确认预览后再保存到分组。
 
 ## 在桌面端运行托管插件
 
@@ -158,8 +164,7 @@ node plugin-sdk/cli.cjs test "$work/check.kplug" "$work/public.pem" --params '{"
 ```sh
 npm ci --ignore-scripts
 npm --prefix desktop ci
-npm --prefix desktop run build
-npm --prefix desktop start
+npm run dev
 ```
 
 在 macOS 上执行 `npm --prefix desktop run package:mac` 生成 `desktop/artifacts/KILORAY.app`。Linux 安装包单独运行 `python3 -B deploy/linux/package.py` 构建，输出在 `desktop/artifacts/linux/`。客户端配对窗口通过 GitHub Releases 下载 Linux 安装包。原生组件重编还需相应的 Android 工具链，常规构建使用随包提供的组件。
@@ -171,10 +176,12 @@ npm --prefix desktop start
 在项目根目录运行以下离线检查。真实设备启动、摄像头取景、GPU 编码和多机容量需在目标硬件上另行验证。
 
 ```sh
-python3 -B -m unittest discover
+PYTHONPATH=server:tools:tests python3 -B -m unittest discover
 python3 -B -m unittest deploy.linux.test_bootstrap deploy.linux.test_installer deploy.linux.test_plugin_cli
 node --test tests/test_*.cjs plugin-sdk/test_sdk.cjs desktop/scripts/*.test.cjs
 npm --prefix desktop run typecheck
+npm --prefix desktop run build
+npm --prefix desktop run test:workspace
 ```
 
 - 从解压目录运行 `python3 -B tools/export-source.py`，按[打包清单](https://github.com/KILORAY/kiloray/blob/main/tools/source-files.txt)生成 `artifacts/KILORAY-source.tar.gz` 和 SHA-256 文件。

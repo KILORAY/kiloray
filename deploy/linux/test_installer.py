@@ -466,21 +466,21 @@ class InstallerTest(unittest.TestCase):
         self.run.assert_called_once_with('systemctl', 'disable', installer.WIFI_UNIT)
         self.assertFalse(entry.exists())
 
-    def test_no_deps_reaches_fallback_after_image_failure(self):
+    def test_image_failure_without_with_ashmem_does_not_auto_install_ashmem(self):
         release = installer.stage()
         (release / 'deploy/linux/ashmem.sh').write_text('fixture')
         attempts = []
-        def fail_once(*args, **kwargs):
+        def fail_image(*args, **kwargs):
             if 'deploy/linux/image.py' in args:
                 attempts.append(args)
-                if len(attempts) == 1:
-                    raise subprocess.CalledProcessError(1, args)
+                raise subprocess.CalledProcessError(1, args)
             self.command(*args, **kwargs)
-        self.run.side_effect = fail_once
+        self.run.side_effect = fail_image
         with patch.object(installer, 'Path', side_effect=lambda path: self.root / path.lstrip('/')):
-            installer.activate(release, installer.parse(['--no-deps']))
-        self.assertEqual(len(attempts), 2)
-        self.run.assert_any_call('/bin/bash', 'deploy/linux/ashmem.sh', '--no-deps', cwd=release)
+            with self.assertRaises(subprocess.CalledProcessError):
+                installer.activate(release, installer.parse(['--no-deps']))
+        self.assertEqual(len(attempts), 1)
+        self.assertFalse(any('deploy/linux/ashmem.sh' in c.args for c in self.run.call_args_list))
 
     def test_ashmem_is_opt_in_and_skips_existing_device(self):
         for flags, present, expected in (([], False, False), (['--with-ashmem'], True, False),
@@ -676,6 +676,36 @@ class InstallerTest(unittest.TestCase):
         self.assertIn('DynamicUser=yes', public)
         self.assertNotIn('docker.sock', public)
         self.assertNotIn('ReadWritePaths', public)
+
+    def test_apply_detected_gpu_revalidates_host_and_falls_back_to_guest(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('kiloray_linux_image_test', Path(__file__).parent / 'image.py')
+        img_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(img_mod)
+        class FakeStore:
+            def __init__(self):
+                self._profiles = {
+                    'a16': {'reference': 'redroid/redroid:16', 'architecture': 'amd64', 'android': '16', 'gpu': 'guest'},
+                }
+            def profiles(self):
+                return json.loads(json.dumps(self._profiles))
+            def _write_profiles(self, data):
+                self._profiles = data
+
+        store = FakeStore()
+        with patch.object(img_mod, 'detect_host_gpu_node', return_value='/dev/dri/renderD128'), \
+             patch.object(img_mod, 'boot_check', side_effect=RuntimeError('host GPU failed')) as bc:
+            img_mod._apply_detected_gpu(store, 'a16')
+            bc.assert_called_once_with('redroid/redroid:16', 'amd64', '16', gpu_mode='host', gpu_node='/dev/dri/renderD128')
+            self.assertEqual(store._profiles['a16']['gpu'], 'guest')
+            self.assertNotIn('gpu_node', store._profiles['a16'])
+
+        with patch.object(img_mod, 'detect_host_gpu_node', return_value='/dev/dri/renderD128'), \
+             patch.object(img_mod, 'boot_check', return_value='x86_64') as bc:
+            img_mod._apply_detected_gpu(store, 'a16')
+            bc.assert_called_once_with('redroid/redroid:16', 'amd64', '16', gpu_mode='host', gpu_node='/dev/dri/renderD128')
+            self.assertEqual(store._profiles['a16']['gpu'], 'host')
+            self.assertEqual(store._profiles['a16']['gpu_node'], '/dev/dri/renderD128')
 
 
 if __name__ == '__main__':

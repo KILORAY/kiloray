@@ -538,15 +538,7 @@ def activate(release, args):
             options.extend(['--android', args.android])
         if args.arm_translation != 'auto':
             options.extend(['--arm-translation', args.arm_translation])
-        try:
-            run(PYTHON, '-B', 'deploy/linux/image.py', *options, cwd=release)
-        except subprocess.CalledProcessError:
-            if not args.with_ashmem and not Path('/dev/ashmem').exists() and (release / 'deploy/linux/ashmem.sh').is_file():
-                print('检测到镜像需要 /dev/ashmem，正在自动安装 DKMS 兼容模块并重试…', flush=True)
-                install_ashmem(release, args)
-                run(PYTHON, '-B', 'deploy/linux/image.py', *options, cwd=release)
-            else:
-                raise
+        run(PYTHON, '-B', 'deploy/linux/image.py', *options, cwd=release)
         for path in unit_paths:
             unit = (release / 'deploy/linux' / path.name).read_bytes()
             write_atomic(path, unit.replace(b'/usr/bin/python3 ', os.fsencode(PYTHON) + b' '), 0o644)

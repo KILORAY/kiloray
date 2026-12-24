@@ -27,6 +27,7 @@ export const dialogDirective: ObjectDirective<HTMLElement, () => void> = {
     siblings.forEach(node => { node.inert = true })
     const visible = () => Array.from(dialog.querySelectorAll<HTMLElement>(focusable)).filter(node => node.getClientRects().length && !node.closest('[inert]'))
     const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented) return
       if (event.key === 'Escape') { event.stopPropagation(); binding.value(); return }
       if (event.key !== 'Tab') return
       const targets = visible()
@@ -36,7 +37,12 @@ export const dialogDirective: ObjectDirective<HTMLElement, () => void> = {
       else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog)) { event.preventDefault(); first.focus() }
     }
     el.addEventListener('keydown', onKey)
-    queueMicrotask(() => (dialog.querySelector<HTMLElement>('input:not([type="checkbox"]), select, textarea') || visible()[0] || dialog).focus())
+    queueMicrotask(() => {
+      if (!el.isConnected || dialog.contains(document.activeElement)) return
+      const fields = visible()
+      const initial = fields.find(node => node.matches('input:not([type=checkbox],[type=file],[type=hidden]), select, textarea'))
+      ;(initial || fields[0] || dialog).focus()
+    })
     cleanup.set(el, () => {
       el.removeEventListener('keydown', onKey)
       siblings.forEach((node, index) => { node.inert = previousInert[index] })

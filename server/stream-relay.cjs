@@ -276,17 +276,18 @@ function demandRelay({ status, save, launch, maxSize = 0, idleMs = 4000, joinMs 
     session.delay = null;
     Promise.resolve().then(() => { if (current === session) return launch(session); }).catch(session.fail);
   }
-  function start(limit, video) {
+  function start(limit, video, controlOnly = false) {
     // Never restart while another video viewer is watching. Audio/control
     // sockets and input queued during a handshake survive a size change.
     const previous = current;
     if (previous) release(previous);
     const session = current = {
       controller: new AbortController(), channels, status, save, maxSize: limit,
+      controlOnly: Boolean(controlOnly),
       pending: previous?.pending ?? [], pendingBytes: previous?.pendingBytes ?? 0,
       fail: error => finish(session, error)
     };
-    status.main_active = true;
+    status.main_active = !session.controlOnly;
     status.session_max_size = limit;
     delete status.session_error;
     delete status.audio_stream_ended;
@@ -297,7 +298,11 @@ function demandRelay({ status, save, launch, maxSize = 0, idleMs = 4000, joinMs 
   function attach(name, ws, limit) {
     clearTimeout(idle);
     const video = name === 'video';
-    if (!current || (video && !channels.video.clients.size && current.maxSize !== limit)) start(limit, video);
+    const needsMedia = video || name === 'audio';
+    const controlOnly = name === 'touch' && !channels.video.clients.size && !channels.audio.clients.size;
+    if (!current) start(limit, video, controlOnly);
+    else if (needsMedia && current.controlOnly) start(limit, video, false);
+    else if (video && !channels.video.clients.size && current.maxSize !== limit) start(limit, true, false);
     else if (video && current.delay) begin(current);
     const c = channels[name];
     c.clients.add(ws);
@@ -391,20 +396,23 @@ async function runFull(session, tools, settings) {
   await adbRun([...prefix, 'push', path.join(resourceDir, 'scrcpy-server'), remoteJar]);
   signal.throwIfAborted();
   let capture;
+  const controlOnly = Boolean(session.controlOnly);
   const automatic = settings.hardware?.transport === 'auto';
-  if (automatic && tools.retryCaptureAfter > performance.now()) {
-    status.encoder_policy = 'cooldown';
-  } else if (settings.hardware) {
-    try { capture = await startCapture(tools, settings, session); }
-    catch {
+  if (!controlOnly) {
+    if (automatic && tools.retryCaptureAfter > performance.now()) {
+      status.encoder_policy = 'cooldown';
+    } else if (settings.hardware) {
+      try { capture = await startCapture(tools, settings, session); }
+      catch {
+        signal.throwIfAborted();
+        await checkOwner();
+        signal.throwIfAborted();
+        status.encoder_fallback = 'capture_unavailable';
+        delete status.encoder_policy;
+        if (automatic) tools.retryCaptureAfter = performance.now() + 30000;
+      }
       signal.throwIfAborted();
-      await checkOwner();
-      signal.throwIfAborted();
-      status.encoder_fallback = 'capture_unavailable';
-      delete status.encoder_policy;
-      if (automatic) tools.retryCaptureAfter = performance.now() + 30000;
     }
-    signal.throwIfAborted();
   }
   port = Number(await adbRun([...prefix, 'forward', 'tcp:0', 'localabstract:scrcpy_' + scid]));
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -450,11 +458,15 @@ async function runFull(session, tools, settings) {
   }
   child = spawn(adb, adbArgs.concat(prefix, ['shell', 'CLASSPATH=' + remoteJar,
     'app_process', '/', 'com.genymobile.scrcpy.Server', '3.3.3', 'scid=' + scid,
-    'tunnel_forward=true', 'audio=' + audioEnabled, 'audio_codec=opus', 'video_codec=h264',
-    'max_fps=' + maxFps, 'video_bit_rate=' + bitRate, 'video_codec_options=i-frame-interval=2',
-    ...(maxSize ? ['max_size=' + maxSize] : []),
-    ...(capture ? ['video=false','send_device_meta=false'] : ['send_device_meta=true']),
-    'send_dummy_byte=true', 'send_codec_meta=true', 'send_frame_meta=true']),
+    'tunnel_forward=true',
+    ...(controlOnly
+      ? ['video=false', 'audio=false', 'control=true', 'send_device_meta=false',
+         'send_dummy_byte=true', 'send_codec_meta=false', 'send_frame_meta=false']
+      : ['audio=' + audioEnabled, 'audio_codec=opus', 'video_codec=h264',
+         'max_fps=' + maxFps, 'video_bit_rate=' + bitRate, 'video_codec_options=i-frame-interval=2',
+         ...(maxSize ? ['max_size=' + maxSize] : []),
+         ...(capture ? ['video=false','send_device_meta=false'] : ['send_device_meta=true']),
+         'send_dummy_byte=true', 'send_codec_meta=true', 'send_frame_meta=true'])]),
     { env, stdio: 'ignore' });
   child.once('error', fail);
   child.once('exit', () => fail(new Error('Scrcpy exited')));
@@ -477,6 +489,34 @@ async function runFull(session, tools, settings) {
         s.resume();
       });
     });
+  }
+  if (controlOnly) {
+    let touch;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      signal.throwIfAborted();
+      try {
+        touch = await connect(true);
+        break;
+      } catch (e) {
+        if (attempt === 59) throw e;
+        await new Promise(r => setTimeout(r, 100));
+      }
+    }
+    signal.throwIfAborted();
+    if (touch.destroyed) throw new Error('Scrcpy closed during handshake');
+    touch.on('close', () => fail(new Error('Control closed')));
+    touch.setTimeout(0);
+    touch.on('data', b => { if (!signal.aborted) for (const ws of tc.clients) send(ws, b); });
+    touch.resume();
+    session.touch = touch;
+    for (const { ws, data } of session.pending) if (tc.clients.has(ws)) session.touch.write(data);
+    session.pending = [];
+    session.pendingBytes = 0;
+    status.encoder = 'control_only';
+    status.encoder_transport = 'control_only';
+    clearTimeout(deadline);
+    save();
+    return;
   }
   let video;
   const attempts = settings.hardware ? 90 : 60;

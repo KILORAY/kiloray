@@ -116,7 +116,10 @@ async function inspect(host: HostRecord): Promise<Reading> {
         state: vm.state, status: vm.state, image: vm.image,
         adb_port: vm.web_port, tcp_port: vm.ws_port || (vm.web_port ? Number(vm.web_port) + 1000 : undefined),
         memory: vm.memory,
-        width: '480', height: '1038', fps: String(vm.refresh || 30),
+        ...(Number.isFinite(+vm.width) && +vm.width > 0 && Number.isFinite(+vm.height) && +vm.height > 0
+          ? { width: String(+vm.width), height: String(+vm.height) }
+          : { width: '480', height: '1038' }),
+        fps: String(vm.refresh || 30),
         aosp_version: 'iOS', os_type: 'ios', device_type: 'real',
         brand: 'Apple', model: vm.device, created: vm.created,
         phase: vm.phase, ready: vm.ready,

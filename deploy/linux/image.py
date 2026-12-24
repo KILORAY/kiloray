@@ -42,25 +42,41 @@ def _apply_detected_gpu(store, key):
     if not node or not key:
         return
     profiles = store.profiles()
-    if key in profiles and profiles[key].get('gpu') != 'host':
-        profiles[key]['gpu'] = 'host'
-        profiles[key]['gpu_node'] = node
-        store._write_profiles(profiles)
-        print(f'已自动启用宿主机硬件 GPU 加速 ({node})', flush=True)
+    profile = profiles.get(key)
+    if not profile or profile.get('gpu') == 'host':
+        return
+    print(f'检测到宿主机 GPU ({node})，正在复验 host 硬件渲染开机…', flush=True)
+    try:
+        boot_check(
+            profile['reference'],
+            profile['architecture'],
+            str(profile.get('android') or '16'),
+            gpu_mode='host',
+            gpu_node=node,
+        )
+    except (RuntimeError, OSError, subprocess.SubprocessError, ValueError) as error:
+        print(f'宿主机硬件 GPU ({node}) 核验未通过（{error}），已保留 guest 软件渲染模式。', flush=True)
+        return
+    profiles[key]['gpu'] = 'host'
+    profiles[key]['gpu_node'] = node
+    store._write_profiles(profiles)
+    print(f'已验证并启用宿主机硬件 GPU 加速 ({node})', flush=True)
 
 
 def docker(*args, timeout=30):
     return subprocess.check_output([*DOCKER, *args], text=True, timeout=timeout).strip()
 
 
-def boot_check(image, architecture, android='16'):
+def boot_check(image, architecture, android='16', gpu_mode='guest', gpu_node=None):
     # Disposable /data, no published ports, never touch a pre-existing guest.
     name = 'kiloray-boot-test-' + secrets.token_hex(10)
     abi = {'amd64': 'x86_64', 'arm64': 'arm64-v8a'}[architecture]
-    print(f'正在检查 Android {android} {abi} 开机与桌面服务…', flush=True)
+    print(f'正在检查 Android {android} {abi} ({gpu_mode}) 开机与桌面服务…', flush=True)
+    device_args = ['--device', f'{gpu_node}:{gpu_node}'] if (gpu_mode == 'host' and gpu_node) else []
     cid = docker('run', '--name', name, '--rm', '--detach', '--pull=never', '--platform', 'linux/' + architecture,
                  '--memory', '1536m' if architecture == 'amd64' else '1280m', '--privileged',
-                 '--network', 'bridge', *android_mounts(image), image, 'androidboot.use_memfd=1', 'androidboot.redroid_gpu_mode=guest',
+                 '--network', 'bridge', *device_args, *android_mounts(image), image, 'androidboot.use_memfd=1',
+                 f'androidboot.redroid_gpu_mode={gpu_mode}',
                  'androidboot.redroid_width=480', 'androidboot.redroid_height=848', 'androidboot.redroid_fps=20')
     if not re.fullmatch('[0-9a-f]{64}', cid):
         raise RuntimeError('无法核对测试实例')

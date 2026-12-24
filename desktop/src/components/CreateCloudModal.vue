@@ -203,13 +203,15 @@ import { endpoint, hostLabel } from '@/hostIdentity'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { X, Smartphone, RefreshCw } from 'lucide-vue-next'
 import { useAppStore } from '@/stores/appStore'
+import { useTaskCenterStore } from '@/stores/taskCenter'
 import { creationBlocker, creationImages, renderingLabel, gmsCheck, gmsLabel, imageOption, listImages, type ImageProfile } from '@/api/imageProfiles'
 import { apiRequest, apiUploadFile, base64ToBlob } from '@/api/client'
 
-const props = defineProps<{ initialHostId?: string; initialRepository?: string }>()
-const emit = defineEmits<{ (e: 'close'): void; (e: 'created'): void }>()
+const props = defineProps<{ initialHostId?: string; initialRepository?: string; initialOs?: 'android' | 'ios' }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'created', os: 'android' | 'ios'): void }>()
 const store = useAppStore()
-const osType = ref<'android' | 'ios'>('android')
+const taskCenter = useTaskCenterStore()
+const osType = ref<'android' | 'ios'>(props.initialOs ?? 'android')
 const hostId = ref(props.initialHostId ?? store.activeHost.id)
 const bootRoom = computed(() => {
   const h = store.health[hostId.value]
@@ -243,22 +245,31 @@ function switchOs(next: 'android' | 'ios') {
   if (next === 'ios') {
     if (!form.user_name || form.user_name.startsWith('kiloray-')) form.user_name = 'iOS'
     if (form.count > 6) form.count = 1
-    loadIosCapabilities()
-  } else if (form.user_name === 'iOS') {
-    form.user_name = 'kiloray-' + Math.random().toString(36).slice(2, 6)
+    ++loadGeneration
+    loadingImages.value = false
+    void loadIosCapabilities()
+  } else {
+    if (form.user_name === 'iOS') form.user_name = 'kiloray-' + Math.random().toString(36).slice(2, 6)
+    if (!images.value.length) void loadHostAssets()
   }
 }
+let iosGeneration = 0
 async function loadIosCapabilities() {
+  const generation = ++iosGeneration
+  iosCap.value = null
+  loadingIosCap.value = false
   const host = store.hosts.find(h => h.id === hostId.value)
   if (!host) { iosCap.value = null; return }
   loadingIosCap.value = true
   try {
     const res = await apiRequest(host.ip, '/ios_api/v1/capabilities', undefined, { port: host.port, timeoutMs: 8000 })
+    if (generation !== iosGeneration) return
     iosCap.value = res.code === 200 ? res.data : { supported: false, reason: res.msg || '无法获取主机 iOS 能力' }
   } catch {
+    if (generation !== iosGeneration) return
     iosCap.value = { supported: false, reason: '无法连接主机检测 iOS 能力' }
   } finally {
-    loadingIosCap.value = false
+    if (generation === iosGeneration) loadingIosCap.value = false
   }
 }
 const canRecover = computed(() => store.health[hostId.value]?.auto_recovery_version === 1)
@@ -274,7 +285,7 @@ const loadingImages = ref(false)
 function close() { if (!submitting.value) emit('close') }
 
 const form = reactive({
-  user_name: 'kiloray-' + Math.random().toString(36).slice(2, 6),
+  user_name: osType.value === 'ios' ? 'iOS' : 'kiloray-' + Math.random().toString(36).slice(2, 6),
   count: 1,
   image_repository: '',
   device_type: 'real',
@@ -362,7 +373,7 @@ async function loadHostAssets(refresh = false) {
     form.image_repository = ''
   }
   assetError.value = ''
-  if (osType.value === 'ios') loadIosCapabilities()
+  if (osType.value === 'ios') return loadIosCapabilities()
   const host = store.hosts.find(h => h.id === hostId.value)
   if (!host) { images.value = []; assetError.value = t('所选主机不可用'); return }
   try {
@@ -515,7 +526,7 @@ async function submitIos(host: HostRecord) {
     created.push(res.data?.id || name)
   }
   store.notify(t('已创建 {n} 台 iOS 云机，{state}', { n: created.length, state: t(form.bool_start ? '正在启动（首次需准备固件）' : '保持关机') }), 'ok')
-  emit('created')
+  emit('created', osType.value)
   emit('close')
 }
 
@@ -552,33 +563,63 @@ async function submit() {
     }
     retry.value = request
     const { payload, certHash } = request
+    taskCenter.startTask({
+      id: request.key,
+      kind: 'create',
+      title: `${form.user_name || 'KILORAY'} × ${form.count}`,
+      hostId: host.id,
+      hostIp: host.ip,
+      hostPort: host.port || 18182,
+      status: 'running',
+      total: form.count,
+      completed: 0,
+      failed: 0,
+      message: t('正在提交创建请求…'),
+      idempotencyKey: request.key,
+      retryPayload: payload,
+    })
     const res = await apiRequest(host.ip, '/container_api/v1/create', payload, {
       port: host.port,
       timeoutMs: 150000 + (form.count - 1) * 110000,
       idempotencyKey: request.key
     })
     if (res.data?.creation_intent && res.data.creation_intent !== request.key) {
+      taskCenter.updateTask(request.key, { status: 'failed', message: t('主机返回的批次标识不匹配') })
       throw Error(t('主机返回的批次标识不匹配'))
     }
     if (res.code !== 200) {
       const done = Array.isArray(res.data?.created_list) ? res.data.created_list.length : 0
       if (res.code === 400 && !done && !res.data?.creation_intent) retry.value = undefined
-      submitError.value = (done ? t('本批已确认 {n} 台。', { n: done }) : '') + (res.msg || t('创建未完成')) +
+      const errMsg = (done ? t('本批已确认 {n} 台。', { n: done }) : '') + (res.msg || t('创建未完成')) +
         (retry.value ? t('。请核对列表，重试会沿用原批次。') : '')
-      emit('created')
+      taskCenter.updateTask(request.key, {
+        status: 'failed',
+        completed: done,
+        failed: Math.max(0, form.count - done),
+        message: errMsg,
+      })
+      submitError.value = errMsg
+      emit('created', osType.value)
       return
     }
     const createdIds: string[] = (res.data?.list || []).map((r: any) => r?.db_id)
       .filter((id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id))
 
     if (createdIds.length !== form.count || new Set(createdIds).size !== form.count) {
+      taskCenter.updateTask(request.key, { status: 'failed', message: t('主机返回的设备数量或标识异常') })
       throw Error(t('主机返回的设备数量或标识异常'))
     }
     confirmed = true
     retry.value = undefined
+    taskCenter.updateTask(request.key, {
+      status: form.bool_start ? 'running' : 'completed',
+      completed: createdIds.length,
+      failed: 0,
+      message: form.bool_start ? t('云机已创建，正在等待系统就绪…') : t('已创建完成'),
+    })
     // Immediately refresh the device list so newly created cloud phones appear right away
     // instead of waiting for the full rom_status initialization loop to finish.
-    emit('created')
+    emit('created', osType.value)
     let readyIds = createdIds
     let partial = ''
     if (form.bool_start) {
@@ -659,16 +700,24 @@ async function submit() {
     } else {
       store.notify(t('已创建 {n} 台云手机，{state}', { n: createdIds.length, state: t(form.bool_start ? '系统已就绪' : '保持关机') }), 'ok')
     }
-    emit('created')
+    taskCenter.updateTask(request.key, {
+      status: partial ? 'partial' : 'completed',
+      completed: readyIds.length,
+      failed: Math.max(0, createdIds.length - readyIds.length),
+      message: partial || t('已完成'),
+    })
+    emit('created', osType.value)
     emit('close')
   } catch (e: any) {
     if (confirmed) {
       store.notify(t('云机已创建，后置配置未确认。请在云机列表核对。'), 'err')
-      emit('created')
+      emit('created', osType.value)
       emit('close')
     } else if (retry.value) {
-      submitError.value = t('未收到完整的建机回执。请核对列表，重试会沿用原批次。')
-      emit('created')
+      const interruptedMsg = t('未收到完整的建机回执。请核对列表，重试会沿用原批次。')
+      taskCenter.updateTask(retry.value.key, { status: 'interrupted', message: interruptedMsg })
+      submitError.value = interruptedMsg
+      emit('created', osType.value)
     } else {
       submitError.value = e instanceof Error ? e.message : t('准备建机请求失败')
     }

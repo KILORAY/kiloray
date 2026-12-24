@@ -16,7 +16,7 @@ from pathlib import Path
 from engine import Fault
 import gms_bundle
 from image_defaults import LABEL, WALLPAPER, read_image_defaults, validate_defaults
-from image_profiles import selectable_profile
+from image_profiles import selectable_profile, verified_gms_id
 
 MIB = 1024 ** 2
 LIMITS = {'apk': 1024, 'wallpaper': 8, 'overlay': 256}
@@ -214,6 +214,36 @@ def ensure_new_tag(docker, tag):
     raise Fault('镜像标签已存在，请使用新版本', 409)
 
 
+def inherit_translation(profile, original, layers):
+    # The parent passed selectable_profile and its ID and layer prefix were checked.
+    # The derivative still needs a JNI probe of its own, including on EL9.
+    mode = original.get('arm_translation')
+    if not mode:
+        return
+    profile['arm_translation'] = mode
+    if mode != 'digitalis' or profile['android'] != '16' or profile['architecture'] != 'x86_64':
+        return
+    import digitalis
+    if (original.get('overlay_sha256') != digitalis.OVERLAY_SHA256
+            or len(layers) < 3 or layers[0] != digitalis.BASE_LAYER):
+        return
+    profile['overlay_sha256'] = digitalis.OVERLAY_SHA256
+    node = original.get('gpu_node')
+    if profile['gpu'] == 'host' and isinstance(node, str) and re.fullmatch(r'/dev/dri/renderD[0-9]+', node):
+        profile['gpu_node'] = node
+
+
+def bundle_metadata(android, arch):
+    if android != '16':
+        return {'release': f'MindTheGapps-{android}-{arch}', 'android': android}
+    if arch == 'amd64':
+        return dict(release=gms_bundle.X86_RELEASE, sha256=gms_bundle.X86_SHA256,
+                    safety_center_sha256=gms_bundle.OVERLAY_HASH,
+                    clients=gms_bundle.CLIENT_RELEASE, clients_sha256=gms_bundle.CLIENT_SHA256)
+    return dict(release=gms_bundle.RELEASE, sha256=gms_bundle.SHA256,
+                safety_center_sha256=gms_bundle.OVERLAY_HASH)
+
+
 def build_recipe(app, kit_dir):
     # Caller owns images.lock. The Docker context only contains our own instructions
     # and numbered copies of approved input files, never the uploaded directory.
@@ -253,9 +283,11 @@ def build_recipe(app, kit_dir):
                 and read_image_defaults(result, android) == settings, '构建结果与基础镜像或预设不符', 502)
         # Validate the final unpublished layer, including any new system APKs.
         gms = None
-        if data.get('require_gms'):
+        parent_has_gms = verified_gms_id(original) == before['Id']
+        if data.get('require_gms') or parent_has_gms:
             from gms_image import check_gms_image, record_gms
             gms = check_gms_image(app.docker, image_id, temp)
+            require(gms['image_id'] == image_id, 'GMS 检查结果与构建镜像不符', 502)
             require(gms['complete'], '基础镜像的 priv-app 中未核实 ' + '、'.join(gms['missing']), 422)
         ensure_new_tag(app.docker, tag)
         app.docker.run(['image', 'tag', image_id, tag])
@@ -264,27 +296,12 @@ def build_recipe(app, kit_dir):
         profile = dict(reference=tag, architecture='x86_64' if arch == 'amd64' else arch, android=android,
                        gpu=original.get('gpu', 'guest'), imported=True, validated=False,
                        image_id=final['Id'], kiloray_defaults=settings)
-        if original.get('arm_translation'):
-            # A derivative has a different image ID. It must run its own JNI probe.
-            profile['arm_translation'] = original['arm_translation']
+        inherit_translation(profile, original, layers)
         if gms:
             record_gms(profile, gms)
-        if data.get('include_gms'):
-            if android == '16':
-                release, digest = gms_bundle.RELEASE, gms_bundle.SHA256
-                if arch == 'amd64':
-                    release, digest = gms_bundle.X86_RELEASE, gms_bundle.X86_SHA256
-                    # Preserve the validated EL9 runtime mounts, never the parent's JNI receipt.
-                    profile['overlay_sha256'] = original['overlay_sha256']
-                    if original.get('gpu_node'):
-                        profile['gpu_node'] = original['gpu_node']
-                profile['gms_bundle'] = {'release': release, 'sha256': digest,
-                                         'safety_center_sha256': gms_bundle.OVERLAY_HASH}
-                if arch == 'amd64':
-                    profile['gms_bundle'].update(clients=gms_bundle.CLIENT_RELEASE,
-                                                 clients_sha256=gms_bundle.CLIENT_SHA256)
-            else:
-                profile['gms_bundle'] = {'release': f'MindTheGapps-{android}-{arch}', 'android': android}
+            bundle = bundle_metadata(android, arch)
+            if data.get('include_gms') or (parent_has_gms and original.get('gms_bundle') == bundle):
+                profile['gms_bundle'] = bundle
         profiles[key] = profile
         app._write_profiles(profiles)
         return {'name': key, **profile}

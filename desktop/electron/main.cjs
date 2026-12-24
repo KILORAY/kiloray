@@ -46,6 +46,7 @@ function updateWallFocus() {
 app.on('browser-window-focus', updateWallFocus)
 app.on('browser-window-blur', updateWallFocus)
 const syncGroups = new Map() // Master BrowserWindow -> current follower windows
+const syncFollowerSpecs = new Map() // Master BrowserWindow -> lightweight control-only follower specs
 
 function updateGroup(master, followers) {
   if (followers.size) syncGroups.set(master, followers)
@@ -55,7 +56,16 @@ function updateGroup(master, followers) {
   }
 }
 
+function updateFollowers(master, specs) {
+  if (Array.isArray(specs) && specs.length) syncFollowerSpecs.set(master, specs)
+  else syncFollowerSpecs.delete(master)
+  if (!master.isDestroyed() && !master.webContents.isLoadingMainFrame()) {
+    master.webContents.send('phone:setSyncFollowers', syncFollowerSpecs.get(master) || [])
+  }
+}
+
 function detachWindow(win) {
+  syncFollowerSpecs.delete(win)
   for (const [master, followers] of [...syncGroups]) {
     if (master === win) updateGroup(master, new Map())
     else for (const [key, target] of followers) {
@@ -67,9 +77,11 @@ function detachWindow(win) {
   }
 }
 
-function assignGroup(win, keys) {
+function assignGroup(win, keys, followerSpecs) {
+  if (Array.isArray(followerSpecs)) updateFollowers(win, followerSpecs)
   if (!Array.isArray(keys)) return
   detachWindow(win)
+  if (Array.isArray(followerSpecs)) updateFollowers(win, followerSpecs)
   const followers = new Map()
   for (const key of keys) {
     const target = phoneWindows.get(key)
@@ -151,10 +163,13 @@ function createMainWindow() {
     minWidth: 760,
     minHeight: 560,
     ...(process.platform === 'darwin'
-      ? { vibrancy: 'sidebar', visualEffectState: 'followWindow', backgroundColor: '#00000000' }
+      ? {
+          vibrancy: 'sidebar', visualEffectState: 'followWindow', backgroundColor: '#00000000',
+          titleBarStyle: 'hiddenInset',
+          // The sidebar starts 9 pt inside the window. Align Close with its logo.
+          trafficLightPosition: { x: 26, y: 24 }
+        }
       : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1a1c' : '#f8f7f6' }),
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    trafficLightPosition: { x: 14, y: 14 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -165,7 +180,8 @@ function createMainWindow() {
   mainWindow = win
   protectLocalWindow(win)
   win.on('closed', () => { if (mainWindow === win) mainWindow = null })
-  win.loadURL(appUrl(process.argv.includes('--plugins') ? '/plugins' : '/cloud'))
+  const initialPage = process.argv.includes('--plugins') ? '/plugins' : '/cloud'
+  win.loadURL(appUrl(initialPage))
 }
 
 function showMainWindow() {
@@ -271,12 +287,12 @@ ipcMain.handle('host:discover', (event, ms, secureOnly) => {
   }
   return discoverLanHosts(ms, secureOnly === true)
 })
-ipcMain.handle('phone:menu', (event, running, proxyCount) => {
+ipcMain.handle('phone:menu', (event, running, proxyCount, osType) => {
   if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents ||
       event.senderFrame !== event.sender.mainFrame || !event.senderFrame.url.startsWith(appUrl() + '#/')) return null
-  const count = Number.isSafeInteger(proxyCount) && proxyCount > 0 ? proxyCount : 0
+  const count = osType !== 'ios' && Number.isSafeInteger(proxyCount) && proxyCount > 0 ? proxyCount : 0
   const nodes = count && running === true ? readStore().proxies : []
-  return require('./phone-menu.cjs').popupPhoneMenu(Menu, mainWindow, running === true, nodes, count, menuText)
+  return require('./phone-menu.cjs').popupPhoneMenu(Menu, mainWindow, running === true, nodes, count, menuText, osType)
 })
 ipcMain.handle('phone:open', (_ev, opts) => openPhoneWindow(opts, {
   mainWindow, phoneWindows, assignGroup, detachWindow, appUrl, iconPath, protectLocalWindow
@@ -289,6 +305,7 @@ ipcMain.handle('phone:setAlwaysOnTop', (ev, flag) => {
 ipcMain.on('phone:syncReady', ev => {
   const win = BrowserWindow.fromWebContents(ev.sender)
   ev.sender.send('phone:setSyncTargets', Array.from(syncGroups.get(win)?.keys() || []))
+  ev.sender.send('phone:setSyncFollowers', syncFollowerSpecs.get(win) || [])
 })
 ipcMain.handle('phone:broadcastControl', (ev, payload) => {
   // Broadcast scrcpy control frame from master phone window to selected slave windows

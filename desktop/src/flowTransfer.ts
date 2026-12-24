@@ -1,4 +1,4 @@
-import { action, compile, conditions, creatorApps, groups, newPlan, type Action, type CreatorApp, type Kind, type Plan, type Selector } from './flowPlan'
+import { action, compile, conditions, groups, newPlan, type Action, type Kind, type Plan, type Selector } from './flowPlan'
 
 export const flowFileLimit = 128 * 1024
 const format = 'kiloray.flow/1'
@@ -39,11 +39,6 @@ function readSteps(input: unknown): Action[] {
           (raw.id !== undefined && typeof raw.id !== 'string')) throw malformed()
       const node = action(raw.kind as Kind, raw.value)
       const allowed = new Set(fields)
-      if (node.kind.startsWith('compose')) {
-        if (typeof raw.app !== 'string' || !Object.hasOwn(creatorApps, raw.app)) throw malformed()
-        allowed.add('app')
-        node.app = raw.app as CreatorApp
-      }
       node.seconds = raw.seconds
       node.repeat = raw.repeat
       node.when = raw.when

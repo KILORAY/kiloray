@@ -765,13 +765,27 @@ class Platform(ImageCatalog):
         if spec.get('template'):
             from adi_api import expand_partition_identity
             props = expand_partition_identity(props, identity)
+        if gpu == 'mali':
+            # Rockchip Mali Gralloc (android.hardware.graphics.allocator-V1-bifrost.so) aborts
+            # if a consumer device template overwrites ro.board.platform (e.g. to gs201).
+            props['ro.board.platform'] = 'rk3588'
         if gpu == 'host' and any('target=/vendor/lib64/hw/gralloc.kiloray.so,' in arg for arg in args):
             props.setdefault('ro.hardware.gralloc', 'kiloray')
         if any('target=/vendor/bin/hw/kiloray-radio-aidl-service,' in arg for arg in args):
             props.setdefault('ro.radio.noril', 'no')
         bridge_mode = spec.get('arm_translation')
         if bridge_mode in self.ARM_TRANSLATION_PROPS:
-            props.update(self.ARM_TRANSLATION_PROPS[bridge_mode])
+            if bridge_mode == 'ndk' and (profile or {}).get('abi64_only'):
+                props.update({
+                    'ro.product.cpu.abilist': 'x86_64,arm64-v8a',
+                    'ro.product.cpu.abilist64': 'x86_64,arm64-v8a',
+                    'ro.dalvik.vm.isa.arm64': 'x86_64',
+                    'ro.enable.native.bridge.exec': '0',
+                    'ro.enable.native.bridge.exec64': '0',
+                    'ro.dalvik.vm.native.bridge': ARM_TRANSLATION_LIBRARIES['ndk'],
+                })
+            else:
+                props.update(self.ARM_TRANSLATION_PROPS[bridge_mode])
         args += [reference]
         if use_ksm_init:
             # Preserve redroid's default Entrypoint flags when wrapping /init.
@@ -1056,6 +1070,10 @@ class Platform(ImageCatalog):
                     self.framework_checks.pop(identity,None)
                     self._recover_one(identity,generation,item['ID'])
                 elif watch and item['State'] == 'running':
+                    with self.scheduler.lock:
+                        sleeping = identity in self.scheduler.frozen or identity in self.scheduler.deep_idle
+                    if sleeping:
+                        continue
                     prev = self.framework_checks.get(identity)
                     if not prev or time.monotonic() - prev[1] >= 25:
                         probes[identity] = item['ID']
@@ -1353,6 +1371,38 @@ class Platform(ImageCatalog):
         text = output[:match.start()]
         return {'exit_code': int(match.group(1)), 'stdout': text, 'stderr': '', 'message': text,
                 'truncated': False, 'max_output_bytes': 2 * 1024**2}
+
+    def reclaim_disk(self):
+        """Reclaim Docker volumes belonging to confirmed-deleted Android instances."""
+        with self.lock:
+            deleted_ids = [
+                r['id'] for r in self.db.execute("SELECT id FROM instances WHERE state='deleted'").fetchall()
+            ]
+            active_ids = {
+                r['id'] for r in self.db.execute("SELECT id FROM instances WHERE state!='deleted'").fetchall()
+            }
+        existing_vols = set()
+        try:
+            out = self.docker.run(['volume', 'ls', '--format', '{{.Name}}'], 15)
+            existing_vols = {line.strip() for line in out.splitlines() if line.strip()}
+        except Fault as exc:
+            raise Fault('无法读取数据卷清单', 502) from exc
+
+        candidates = []
+        for identity in deleted_ids:
+            vol = 'kiloray-data-' + identity
+            if vol in existing_vols and identity not in active_ids:
+                candidates.append(vol)
+
+        removed, failed = [], []
+        for vol in candidates:
+            try:
+                self.docker.run(['volume', 'rm', '-f', vol], 20)
+                removed.append(vol)
+            except Fault:
+                failed.append(vol)
+        return {'removed_volumes': removed, 'failed_volumes': failed, 'reclaimed_count': len(removed)}
+
 
     @staticmethod
     def quote(text):

@@ -537,7 +537,9 @@ class Gateway:
         if path in ('/ios_api/v1/capabilities', '/ios_api/v1/list', '/ios_api/v1/snapshots') and method == 'GET':
             return self.call(path)
         if path in ('/ios_api/v1/create', '/ios_api/v1/run', '/ios_api/v1/stop', '/ios_api/v1/reboot', '/ios_api/v1/delete',
-                    '/ios_api/v1/clone', '/ios_api/v1/snapshots/create', '/ios_api/v1/snapshots/restore', '/ios_api/v1/snapshots/delete') and method == 'POST':
+                    '/ios_api/v1/clone', '/ios_api/v1/install_ipa', '/ios_api/v1/reset',
+                    '/ios_api/v1/disk/reclaim', '/container_api/v1/disk/reclaim',
+                    '/ios_api/v1/snapshots/create', '/ios_api/v1/snapshots/restore', '/ios_api/v1/snapshots/delete') and method == 'POST':
             return self.call(path, body)
         if re.fullmatch(r'/ios_api/v1/logs/IOS[A-F0-9]{20}', path) and method == 'GET':
             return self.call(path)

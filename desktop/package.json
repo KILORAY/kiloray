@@ -4,7 +4,7 @@
   "bin": {
     "kiloray": "bin/kiloray"
   },
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "KILORAY（千曜）— 一机万象。",
   "main": "electron/main.cjs",
@@ -22,6 +22,7 @@
     "test:latency": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-touch-latency.cjs",
     "test:live-wall": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-live-wall.cjs",
     "test:languages": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-ui.cjs --languages",
+    "test:workspace": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-workspace.cjs",
     "test:ui": "env -u ELECTRON_RUN_AS_NODE electron scripts/verify-ui.cjs"
   },
   "dependencies": {

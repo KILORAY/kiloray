@@ -17,7 +17,8 @@ function proxyItems(nodes, count, t) {
   return [{ label: count > 1 ? t('设置代理 · {n} 台').replace('{n}', String(count)) : t('设置代理'), submenu }]
 }
 
-function phoneMenu(running, nodes = [], count = 1, t = key => key) {
+function phoneMenu(running, nodes = [], count = 1, t = key => key, osType = 'android') {
+  const isIos = osType === 'ios'
   return [
     ...(running ? [
       { id: 'open', label: t('打开独立窗口') },
@@ -26,12 +27,14 @@ function phoneMenu(running, nodes = [], count = 1, t = key => key) {
         { id: 'regular', label: t('标准') },
         { id: 'fit', label: t('适合屏幕') },
       ] },
-      { id: 'apps', label: t('应用管理') },
-      ...proxyItems(nodes, count, t),
-      { id: 'automation', label: t('编辑自动化脚本') },
+      ...(isIos ? [] : [
+        { id: 'apps', label: t('应用管理') },
+        ...proxyItems(nodes, count, t),
+        { id: 'automation', label: t('编辑自动化脚本') },
+      ]),
     ] : [{ id: 'run', label: t('启动云机') }]),
     { type: 'separator' },
-    { id: 'rename', label: t('重命名…') },
+    ...(isIos ? [] : [{ id: 'rename', label: t('重命名…') }]),
     { id: 'detail', label: t('设备详情') },
     ...(running ? [
       { type: 'separator' },
@@ -41,11 +44,11 @@ function phoneMenu(running, nodes = [], count = 1, t = key => key) {
   ]
 }
 
-function popupPhoneMenu(Menu, window, running, nodes, count, t) {
+function popupPhoneMenu(Menu, window, running, nodes, count, t, osType) {
   return new Promise(resolve => {
     const bind = item => item.submenu ? { ...item, submenu: item.submenu.map(bind) }
       : item.id ? { ...item, click: () => resolve(item.id) } : item
-    const menu = Menu.buildFromTemplate(phoneMenu(running, nodes, count, t).map(bind))
+    const menu = Menu.buildFromTemplate(phoneMenu(running, nodes, count, t, osType).map(bind))
     menu.popup({ window, callback: () => setImmediate(() => resolve(null)) })
   })
 }

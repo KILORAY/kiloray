@@ -176,10 +176,15 @@ def android_mounts(image_id, profile=None):
     import digitalis
     lock = json.loads((RESOURCES / 'redroid-images.json').read_text())['16.0.0_64only-latest']
     stock = image_id in (digitalis.BASE_ID, lock['amd64'], lock['index'])
-    if not stock and not (
+    is_digitalis = (
             image_id and profile and profile.get('image_id') == image_id
             and profile.get('arm_translation') == 'digitalis'
-            and profile.get('overlay_sha256') == digitalis.OVERLAY_SHA256):
+            and profile.get('overlay_sha256') == digitalis.OVERLAY_SHA256)
+    is_custom_bridge = (
+            image_id and profile and profile.get('image_id') == image_id
+            and profile.get('arm_translation') in ('ndk', 'houdini')
+            and str(profile.get('android')) == '16')
+    if not stock and not is_digitalis and not is_custom_bridge:
         return []
     args = []
     for name, target in [('kiloray-init.rc', 'etc/init/hw/init.rc'),
@@ -192,8 +197,10 @@ def android_mounts(image_id, profile=None):
         if not path.is_file():
             raise RuntimeError('EL9 兼容文件缺失')
         args.extend(['--mount', f'type=bind,source={path},target=/system/{target},readonly'])
-    kind = 'stock' if stock else 'digitalis'
-    files = {**X86_HAL, f'radio-aidl-x86_64/{kind}-build.prop': 'build.prop'}
+    files = dict(X86_HAL)
+    if stock or is_digitalis:
+        kind = 'stock' if stock else 'digitalis'
+        files[f'radio-aidl-x86_64/{kind}-build.prop'] = 'build.prop'
     # Only this pinned 64-bit Android 16 stack with the Intel i915 driver was verified.
     if profile and profile.get('gpu') == 'host' and intel_legacy_gpu(profile.get('gpu_node')):
         files['graphics/gralloc.kiloray.so'] = 'lib64/hw/gralloc.kiloray.so'

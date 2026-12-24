@@ -108,7 +108,17 @@ def exercise(docker, cid, apk, bridge, android):
 
 def run_guest(docker, profile, image_id, apk):
     bridge = profile['arm_translation']
-    props = Platform.ARM_TRANSLATION_PROPS[bridge]
+    if bridge == 'ndk' and profile.get('abi64_only'):
+        props = {
+            'ro.product.cpu.abilist': 'x86_64,arm64-v8a',
+            'ro.product.cpu.abilist64': 'x86_64,arm64-v8a',
+            'ro.dalvik.vm.isa.arm64': 'x86_64',
+            'ro.enable.native.bridge.exec': '0',
+            'ro.enable.native.bridge.exec64': '0',
+            'ro.dalvik.vm.native.bridge': Platform.ARM_TRANSLATION_PROPS['ndk']['ro.dalvik.vm.native.bridge'],
+        }
+    else:
+        props = Platform.ARM_TRANSLATION_PROPS[bridge]
     label = 'kiloray-arm-probe-' + secrets.token_hex(12)
     cid = docker.run(['create', '--name', label, '--platform', 'linux/amd64', '--pull=never', '--privileged',
                       '--network=none', '--memory', str(MEMORY_MIB) + 'm', '--restart=no', *android_mounts(image_id, profile), image_id,

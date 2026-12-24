@@ -89,6 +89,13 @@ class FakeArm64Docker:
             return cid
         if cmd == 'logs':
             return self.log_output
+        if cmd == 'exec':
+            joined = ' '.join(args)
+            if '.results/' in joined:
+                return 'installed\ncom.example.demo\n'
+            return ''
+        if cmd == 'cp':
+            return ''
         if cmd == 'run':
             # Simulate tar snapshot archive creation when -c contains /out/
             if '-c' in args:
@@ -283,6 +290,30 @@ class IosPlatformTests(unittest.TestCase):
         ios.action('delete', [vm1['id'], vm2['id']])
         self.assertEqual(ios.inventory()['count'], 0)
 
+    def test_only_retry_confirmed_volume_deletions_after_restart(self):
+        docker = FakeArm64Docker(arch='aarch64')
+        ios = IosPlatform(self.tmp.name, docker)
+        vm = ios.create({'name': 'test-reclaim', 'memory': 6144})
+        volume = 'kiloray-ios-data-' + vm['id']
+        unknown = 'kiloray-ios-data-IOS' + 'A' * 20
+        docker.volumes.update((volume, unknown))
+        run = docker.run
+
+        def busy(args, timeout=25):
+            if args[:2] == ['volume', 'rm']:
+                raise Fault('busy', 409)
+            return run(args, timeout)
+
+        with patch.object(docker, 'run', side_effect=busy):
+            result = ios.action('delete', [vm['id']])
+            self.assertTrue(result['list'][0]['cleanup_pending'])
+        ios.db.close()
+        reopened = IosPlatform(self.tmp.name, docker)
+        self.addCleanup(reopened.db.close)
+        self.assertEqual(reopened.reclaim_disk()['removed_volumes'], [volume])
+        self.assertIn(unknown, docker.volumes)
+        self.assertEqual(reopened.reclaim_disk()['removed_volumes'], [])
+
     def test_delete_then_recreate_reuses_port_and_mounts_shared_firmware(self):
         docker = FakeArm64Docker(arch='aarch64')
         ios = IosPlatform(self.tmp.name, docker)
@@ -395,3 +426,48 @@ class IosPlatformTests(unittest.TestCase):
         plain = probe.summarize_body('/api/clipboard', 'text/plain', secret.encode())
         self.assertTrue(plain['redacted'])
         self.assertNotIn(secret, json.dumps(plain))
+
+    def test_install_ipa_live_stopped_and_zipslip(self):
+        import pathlib, zipfile
+        docker = FakeArm64Docker(arch='aarch64')
+        ios = IosPlatform(self.tmp.name, docker)
+        self.addCleanup(ios.db.close)
+        vm = ios.create({'name': 'ios-ipa', 'memory': 6144})
+
+        good_ipa = pathlib.Path(self.tmp.name) / 'Demo.ipa'
+        with zipfile.ZipFile(good_ipa, 'w') as zf:
+            zf.writestr('Payload/Demo.app/Info.plist', b'plist')
+        res = ios.install_ipa({'id': vm['id'], 'ipa_path': str(good_ipa)})
+        self.assertTrue(res['installed'])
+        self.assertEqual(res['apps'], ['Demo.app'])
+        self.assertIn('com.example.demo', res['receipt'])
+        joined_cmds = '\n'.join(' '.join(c) for c in docker.commands)
+        self.assertIn('/private/var/idroid/install-jobs/', joined_cmds)
+        self.assertIn('.wake', joined_cmds)
+
+        # Zip-Slip path must be rejected
+        bad_ipa = pathlib.Path(self.tmp.name) / 'Evil.ipa'
+        with zipfile.ZipFile(bad_ipa, 'w') as zf:
+            zf.writestr('Payload/../../evil.txt', b'x')
+        with self.assertRaises(Fault) as err:
+            ios.install_ipa({'id': vm['id'], 'ipa_path': str(bad_ipa)})
+        self.assertEqual(err.exception.code, 400)
+
+        # Stopped container stages for next boot
+        ios.action('stop', [vm['id']])
+        staged = ios.install_ipa({'id': vm['id'], 'ipa_path': str(good_ipa)})
+        self.assertTrue(staged['queued'])
+        self.assertEqual(staged['receipt'], 'staged_for_boot')
+
+    def test_reset_restores_baseline_snapshot(self):
+        docker = FakeArm64Docker(arch='aarch64')
+        ios = IosPlatform(self.tmp.name, docker)
+        self.addCleanup(ios.db.close)
+        vm = ios.create({'name': 'ios-reset', 'memory': 6144})
+        ios.action('stop', [vm['id']])
+        ios.create_snapshot({'id': vm['id'], 'name': 'preinstalled-base'})
+        ios.action('run', [vm['id']])
+
+        restored = ios.reset({'id': vm['id']})
+        self.assertEqual(restored['id'], vm['id'])
+        self.assertEqual(restored['state'], 'running')

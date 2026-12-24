@@ -5,7 +5,7 @@
         <span class="name-start">{{ nameStart }}</span><span class="name-end">{{ nameEnd }}</span>
       </div>
       <div class="bar-right no-drag" role="group" :aria-label="$t('投屏控制')">
-        <button v-if="syncTargets.length" :aria-pressed="syncEnabled" :aria-label="$t('同步到 {count} 台设备', { count: syncTargets.length })" @click="syncEnabled = !syncEnabled">
+        <button v-if="syncTargets.length || groupSummary.total" :aria-pressed="syncEnabled" :title="groupSummary.total ? `${groupSummary.connected}/${groupSummary.total}` : ''" :aria-label="$t('同步到 {count} 台设备', { count: syncTargets.length + groupSummary.total })" @click="syncEnabled = !syncEnabled">
           <Radio :size="16" />
         </button>
         <button v-if="!isIos" :aria-pressed="stats.muted" :aria-label="$t('静音')" :disabled="!stats.audioConnected" @click="toggleMute">
@@ -445,6 +445,7 @@ import {
   ScrcpyPlayer, projectControl, encodeKeyEvent, encodeRotateEvent, encodeScrollEvent, encodeTextEvent, encodeTouchEvent,
   type StreamStats, type VideoSample
 } from '@/stream/scrcpyStream'
+import { GroupControlHub, type GroupHubSummary } from '@/stream/groupControl'
 import { Pinch } from '@/stream/pinch'
 import { watchStreamSize } from '@/stream/streamPolicy'
 
@@ -455,7 +456,8 @@ const store = useAppStore()
 const hostIp = String(route.query.hostIp || '127.0.0.1')
 const port = Number(route.query.port || 18182)
 const dbId = String(route.query.dbId || '')
-const isIos = dbId.startsWith('IOS')
+// Legacy windows only supplied the device ID.
+const isIos = route.query.osType === 'ios' || (route.query.osType !== 'android' && dbId.startsWith('IOS'))
 const iosImgEl = ref<HTMLImageElement | null>(null)
 const iosCanvasEl = ref<HTMLCanvasElement | null>(null)
 const iosUseH264 = ref(isIos && typeof VideoDecoder !== 'undefined')
@@ -585,13 +587,16 @@ const scdForm = reactive({ max_size: 4096, max_fps: 30, video_bit_rate: 2097152,
 const syncTargets = ref<string[]>(
   String(route.query.syncTargets || '').split(',').map((s) => s.trim()).filter(Boolean)
 )
+const groupSummary = ref<GroupHubSummary>({ total: 0, connected: 0, reconnecting: 0, failed: 0, followers: [] })
 const syncEnabled = ref(syncTargets.value.length > 0)
+let groupHub: GroupControlHub | null = null
+let unsubFollowers: (() => void) | undefined
 const activeTab = ref('input')
 const statusText = ref(t('连接中…'))
 const connectionError = ref('')
 const video = ref({ width: Number(route.query.width) || 480, height: Number(route.query.height) || 854 })
 const nativeLongEdge = Math.max(Number(route.query.width), Number(route.query.height))
-const stats = ref<StreamStats>({ connected: false, audioConnected: false, muted: false, width: 480, height: 854, codec: 'h264', fps: 0, packets: 0, error: null })
+const stats = ref<StreamStats>({ connected: false, touchConnected: false, touchReconnecting: false, audioConnected: false, muted: false, width: 480, height: 854, codec: 'h264', fps: 0, packets: 0, error: null })
 
 const adjusting = ref(false)
 const densityNote = ref('')
@@ -948,8 +953,13 @@ async function connectStream(attempt = 0) {
 
 function sendPacket(packet: Uint8Array) {
   if (!player?.sendControl(packet)) return
-  if (syncEnabled.value && syncTargets.value.length) {
-    window.kilorayDesktop?.broadcastControl(syncTargets.value, Array.from(packet))
+  if (syncEnabled.value) {
+    if (syncTargets.value.length) {
+      window.kilorayDesktop?.broadcastControl(syncTargets.value, Array.from(packet))
+    }
+    if (groupHub && groupSummary.value.total > 0) {
+      groupHub.broadcast(packet)
+    }
   }
 }
 
@@ -1533,7 +1543,16 @@ onMounted(() => {
     })
     unsubTargets = window.kilorayDesktop.onSetSyncTargets((targets) => {
       syncTargets.value = targets
-      syncEnabled.value = targets.length > 0
+      syncEnabled.value = targets.length > 0 || groupSummary.value.total > 0
+    })
+  }
+  if (window.kilorayDesktop?.onSetSyncFollowers) {
+    unsubFollowers = window.kilorayDesktop.onSetSyncFollowers((followers) => {
+      if (!groupHub) {
+        groupHub = new GroupControlHub((summary) => { groupSummary.value = summary })
+      }
+      groupHub.setFollowers(followers || [])
+      if ((followers || []).length > 0) syncEnabled.value = true
     })
   }
 })
@@ -1551,8 +1570,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', beforeClose)
   if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null }
   player?.disconnect()
+  groupHub?.dispose()
+  groupHub = null
   unsubSync?.()
   unsubTargets?.()
+  unsubFollowers?.()
 })
 </script>
 

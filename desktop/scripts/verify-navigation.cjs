@@ -7,15 +7,19 @@ const os = require('node:os')
 const path = require('node:path')
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'kiloray-nav-'))
 const dist = path.join(temp, 'dist')
+app.commandLine.appendSwitch('lang', 'zh-CN')
 app.setPath('userData', temp)
 app.setPath('sessionData', temp)
 app.dock?.hide()
 app.on('quit', () => fs.rmSync(temp, {recursive:true, force:true}))
-ipcMain.handle('ui-test:store', () => ({
+ipcMain.handle('store:get', () => ({
   hosts:[{ id:'example', ip:'fixture.invalid', port:18182, name:'测试主机' }],
   settings:{discoverLan:false}
 }))
-ipcMain.handle('ui-test:persist', (_,data) => data)
+ipcMain.handle('store:set', (_,data) => data)
+ipcMain.handle('services:local', () => ({ available:false }))
+ipcMain.handle('host:discover', () => [])
+ipcMain.on('remote:base', event => { event.returnValue = null })
 const sleep = ms => new Promise(resolve => setTimeout(resolve,ms))
 async function run() {
   fs.cpSync(process.env.KILORAY_TEST_DIST || path.resolve(__dirname,'../dist'), dist, {recursive:true})
@@ -24,8 +28,9 @@ async function run() {
     return Response.json({code:200, data:{list:[]}})
   })
   session.defaultSession.webRequest.onBeforeRequest({urls:['https://*/*','ws://*/*','wss://*/*']}, (_,done)=>done({cancel:true}))
-  const win = new BrowserWindow({show:false,width:1420,height:862,titleBarStyle:'hiddenInset',
-    webPreferences:{preload:path.join(__dirname,'ui-fixture-preload.cjs'),backgroundThrottling:false}})
+  const win = new BrowserWindow({show:false,width:1420,height:862,
+    ...(process.platform === 'darwin' ? { titleBarStyle:'hiddenInset', trafficLightPosition:{ x:26, y:24 } } : {}),
+    webPreferences:{preload:path.join(__dirname,'../electron/preload.cjs'),backgroundThrottling:false}})
   const errors = []
   win.webContents.on('console-message',e=>{if(e.level==='error') errors.push(e.message)})
   const evaluate = s => win.webContents.executeJavaScript(s)
@@ -52,11 +57,29 @@ async function run() {
   }
   await win.loadFile(path.join(dist,'index.html'),{hash:'/image'})
   await waitForPage('image','.resource-list')
+  if (process.platform === 'darwin') {
+    const { x, y } = win.getWindowButtonPosition()
+    const toggle = () => evaluate('document.querySelector(".topbar-left button").click()')
+    const rect = selector => evaluate(`document.querySelector('${selector}').getBoundingClientRect().toJSON()`)
+    for (const zoom of [0.8, 1]) {
+      win.webContents.setZoomFactor(zoom)
+      await evaluate(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`)
+      assert.ok(Math.abs(await evaluate('innerWidth') * zoom - win.getContentBounds().width) < 1)
+      const sidebar = await rect('.sidebar')
+      assert.ok(x - sidebar.left * zoom >= 14 && y - sidebar.top * zoom >= 14)
+      assert.ok((await rect('.brand-logo')).top * zoom >= y + 24)
+      await toggle()
+      const button = await rect('.topbar-left button')
+      assert.ok(button.left * zoom >= x + 60 + 14)
+      assert.ok(Math.abs((button.top + button.height / 2) * zoom - (y + 7)) < 1)
+      await toggle()
+    }
+  }
   // A new release only contains its own hashed files.
   fs.renameSync(path.join(dist,'assets'), path.join(temp,'previous-assets'))
   const routes = [
-    ['host','.host-card'], ['cloud','.cloud-layout'], ['adi','.catalog-meta'], ['proxy','.guest-network'],
-    ['backups','[aria-label=备份主机]'], ['automation','.builder'], ['general','.settings-form'], ['image','.resource-list']
+    ['host','.host-card'], ['cloud','.cloud-layout'], ['adi','[aria-label=搜索机型或品牌]'], ['proxy','.guest-network'],
+    ['backups','[aria-label=备份主机]'], ['automation','.automation .modebar'], ['general','.settings-form'], ['image','.resource-list']
   ]
   for (let i=0; i<5; i++) for (const route of routes) await click(...route)
   await click(...routes[0])

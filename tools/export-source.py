@@ -22,7 +22,7 @@ EXCLUDE = {'.git', '.ssh', 'artifacts', 'node_modules', 'outputs', 'dist', 'stat
 PRIVATE_SUFFIXES = {'.log', '.key', '.sqlite', '.sqlite3', '.sql', '.db', '.p12', '.pfx', '.keystore',
                     '.mobileprovision', '.jks', '.kplug', '.bak', '.har', '.ppk'}
 PUBLIC_DIRS = {'deploy', 'desktop', 'docs', 'native', 'plugin-sdk', 'plugin-standard', 'resources',
-               'server', 'tests', 'tools'}
+               'server', 'server-rust', 'tests', 'tools'}
 SENSITIVE = re.compile(rb'-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----|kiloray1\.[A-Za-z0-9_-]{64,}|/Users[/][^/\s]{1,64}/|/var/folders[/][^/]+/|/private/tmp[/][^/\s]+/')
 
 def scan_content(name, data):
