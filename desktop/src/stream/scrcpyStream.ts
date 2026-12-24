@@ -7,6 +7,7 @@ import { NextFrameLatency, type LatencySummary } from './streamPolicy'
 
 export interface StreamStats {
   connected: boolean
+  transport?: 'webrtc' | 'ws'
   touchConnected: boolean
   touchReconnecting: boolean
   audioConnected: boolean

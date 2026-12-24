@@ -49,9 +49,10 @@ iOS 云机目前为实验功能，需要兼容的 ARM64 Linux 主机。</p>
 
 ### 核心架构升级
 
-- **Rust 高性能数据面（`server-rust/`）**：
-  - `kiloray-gateway`：原生 Rust 公网 HTTPS / WebSocket 网关与局域网 UDP 发现，ARM64 实测常驻内存从 Node.js `42.3 MB PSS` 降至 **`6.5 MB PSS`**（-84.7%）。
-  - `kiloray-relay`：零拷贝 GOP 广播 iOS 视频中继，单机内存从 `127.0 MB PSS` 降至 **`9.1 MB PSS`**（-92.8%）；内置弱网三档自适应降级（Normal → Weak 12fps/420k → UltraWeak 8fps/220k）与 RKMPP / VAAPI / NVENC 硬件编码自动探测，保留一键回退 Node.js 开关。
+- **Rust 高性能数据面（`server-rust/`）**（RK3588 ARM64 实机 `/proc/<pid>/smaps_rollup` 对照）：
+  - `kiloray-gateway`：原生 Rust 公网 HTTPS / WebSocket 网关与局域网 UDP 发现，RK3588 实测常驻内存从 Node.js `public-gateway.cjs` 的 `41.1 MB RSS / 38.4 MB PSS` 降至 **`4.1 MB RSS / 2.7 MB PSS`**（PSS **-92.9%**，14.1x）。
+  - `kiloray-android-relay`：原生 Rust Android scrcpy 3.3.3 投屏中继 + 纯 Rust WebRTC 传输（`POST /webrtc/offer` H.264 RTP + `control` DataChannel，桌面端 `webrtcTransport.ts` 支持 WebRTC 优先、2.5s 自动回退 WebSocket H.264），按需拉起与 12s 无观看者自动回收；RK3588 实测空载内存从 Node.js `stream-relay.cjs` 的 `63.6 MB RSS / 45.6 MB PSS` 降至 **`5.2 MB RSS / 3.8 MB PSS`**（PSS **-91.6%**，11.9x），承载 1 路完整 WebRTC DTLS/SRTP/SCTP Peer 后仅 **`8.8 MB RSS / 7.1 MB PSS`**，SDP Offer/Answer + ICE 收集耗时 **`210.0 ms`**；保留 `KILORAY_ANDROID_RELAY_ENGINE=node` 一键回退开关。
+  - `kiloray-relay`：零拷贝 GOP 广播 iOS 视频中继，RK3588 实测空载仅 **`3.5 MB RSS / 2.1 MB PSS`**；内置弱网三档自适应降级（Normal → Weak 12fps/420k → UltraWeak 8fps/220k）与 RKMPP / VAAPI / NVENC 硬件编码自动探测，保留一键回退 Node.js 开关。
 - **iOS 原生零 OCR 控件树（`server/ios-uitree/`）**：预编译 Universal Fat（`arm64 + arm64e`）动态库随发行包内置分发，Linux 宿主机一行命令部署即可使用，无需 macOS / Xcode 编译环境。
 - **Android 8.1–16 设备环境一致性与体检**：支持全版本机型模板分区指纹对齐、安全补丁/VBMeta 属性一致性、运行时环境加固与桌面端可视化体检面板。详见 [Android 16 实机认证检测报告](docs/android-authenticity-report.md)。
 - **多主机工作流与资源池**：支持自定义分组的本地加密资源池、多宿主机独立并发槽位调度、单文件 `.kiloray-flow.json` 模板导入导出、行级并发提交锁与异常隔离恢复。

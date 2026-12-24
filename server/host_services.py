@@ -66,6 +66,22 @@ def ios_relay_binary():
     return None
 
 
+def android_relay_binary():
+    """Return path to compiled Rust kiloray-android-relay binary unless forced back to Node.js."""
+    engine = (os.environ.get('KILORAY_ANDROID_RELAY_ENGINE') or os.environ.get('KILORAY_RELAY_ENGINE') or 'auto').strip().lower()
+    if engine == 'node':
+        return None
+    candidates = [
+        os.environ.get('KILORAY_ANDROID_RELAY_BIN') or '',
+        '/opt/kiloray-rust/bin/kiloray-android-relay',
+        str(ROOT / 'server-rust/target/release/kiloray-android-relay'),
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
+
+
 def ios_relays(upstream):
     with urllib.request.urlopen(upstream + '/ios_api/v1/list?probe=0', timeout=5) as response:
         result = json.load(response)
@@ -243,6 +259,7 @@ def main():
                     launch(key, [sys.executable, str(SERVER / 'proxy_keeper.py'), '--instance', row['db_id'],
                                  '--created', row['created'], '--upstream', args.upstream])
                     attempts[key] = now + 15
+                rust_android_relay = android_relay_binary()
                 for identity in sorted(running):
                     row = running[identity]
                     config_file = STATE / 'scd' / (identity + '.json')
@@ -260,11 +277,12 @@ def main():
                     if now < attempts.get(identity, 0):
                         continue
                     video, audio, touch = ports.ports(identity)
-                    command = [node, str(SERVER / 'stream-relay.cjs'), '--instance', identity,
-                               '--url', args.upstream, '--video-port', str(video),
-                               '--audio-port', str(audio), '--touch-port', str(touch)]
+                    relay_args = ['--instance', identity,
+                                  '--url', args.upstream, '--video-port', str(video),
+                                  '--audio-port', str(audio), '--touch-port', str(touch)]
                     if args.lan_cidr:
-                        command += ['--lan-cidr', args.lan_cidr]
+                        relay_args += ['--lan-cidr', args.lan_cidr]
+                    command = ([rust_android_relay] + relay_args) if rust_android_relay else ([node, str(SERVER / 'stream-relay.cjs')] + relay_args)
                     launch(identity, command)
                     attempts[identity] = now + (15 if revisions.get(identity) == binding else 3)
                     revisions[identity] = binding

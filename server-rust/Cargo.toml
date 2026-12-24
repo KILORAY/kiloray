@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/kiloray-relay",
     "crates/kiloray-gateway",
+    "crates/kiloray-android-relay",
 ]
 
 [workspace.package]
